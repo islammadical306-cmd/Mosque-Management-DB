@@ -1,0 +1,16 @@
+{
+  "name": "mosque-management-system",
+  "version": "1.0.0",
+  "private": true,
+  "description": "Responsive mosque management starter with Google Sheets and bulk SMS gateway integration",
+  "main": "server.js",
+  "scripts": { "start": "node server.js", "dev": "node --watch server.js" },
+  "dependencies": {
+    "dotenv": "^16.4.7",
+    "express": "^4.21.2",
+    "googleapis": "^144.0.0",
+    "helmet": "^8.0.0",
+    "morgan": "^1.10.0",
+    "express-rate-limit": "^7.5.0"
+  }
+}

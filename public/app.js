@@ -1,0 +1,1060 @@
+let token = localStorage.getItem("mosque_token") || "";
+let currentUser = JSON.parse(localStorage.getItem("mosque_user") || "null");
+let appSettings = {};
+let cacheData = { members: [], staff: [], invoices: [], transactions: [], events: [], notices: [], meetings: [], assets: [], committee: [] };
+let activeInvoice = null;
+let prayerTimer = null;
+
+const $ = (s) => document.querySelector(s);
+const esc = (v) => String(v ?? "").replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
+const money = (n) => `${appSettings.currency_symbol || "৳"}${Number(n || 0).toLocaleString("en-BD", { maximumFractionDigits: 2 })}`;
+const bnNum = (n) => Number(n || 0).toLocaleString("bn-BD");
+
+function toast(msg, isError = false) {
+  const el = $("#toast");
+  el.textContent = msg;
+  el.style.background = isError ? "#991b1b" : "#0e3d30";
+  el.classList.add("show");
+  clearTimeout(el._timer);
+  el._timer = setTimeout(() => el.classList.remove("show"), 3600);
+}
+
+async function api(url, options = {}) {
+  const res = await fetch("/api" + url, {
+    ...options,
+    headers: {
+      "Content-Type": "application/json",
+      Authorization: "Bearer " + token,
+      ...(options.headers || {})
+    }
+  });
+  const data = await res.json().catch(() => ({}));
+  if (res.status === 401 && url !== "/login") {
+    doLogoutUI();
+    throw new Error(data.error || "সেশন শেষ হয়েছে, অনুগ্রহ করে আবার লগইন করুন।");
+  }
+  if (!res.ok) throw new Error(data.error || "অনুরোধ সম্পন্ন হয়নি।");
+  return data;
+}
+
+function formatDateBn(dateInput) {
+  if (!dateInput) return "-";
+  const d = new Date(dateInput);
+  if (Number.isNaN(d.getTime())) return esc(dateInput);
+  return d.toLocaleDateString("bn-BD", { day: "numeric", month: "long", year: "numeric" });
+}
+
+function getHijriDateStr(d = new Date()) {
+  try {
+    return new Intl.DateTimeFormat("bn-BD-u-ca-islamic-umalqura", {
+      day: "numeric", month: "long", year: "numeric"
+    }).format(d);
+  } catch {
+    return "";
+  }
+}
+
+function formatTime12(hhmm) {
+  if (!hhmm || !hhmm.includes(":")) return hhmm || "--";
+  const [hStr, mStr] = hhmm.split(":");
+  let h = Number(hStr);
+  const ampm = h >= 12 ? "PM" : "AM";
+  h = h % 12 || 12;
+  return `${h}:${mStr} ${ampm}`;
+}
+
+function updateHeaderInfo() {
+  const now = new Date();
+  const mosqueName = appSettings.mosque_name || "ইসলামিয়া জামে মসজিদ";
+  $("#hdrMosqueName").textContent = mosqueName;
+  $("#hdrMosqueMotto").textContent = appSettings.mosque_motto || "সত্যের পথে, শান্তির বার্তা";
+  document.title = `${mosqueName} — মসজিদ ব্যবস্থাপনা`;
+  $("#hdrGregorianDate").textContent = now.toLocaleDateString("bn-BD", { weekday: "long", day: "numeric", month: "long", year: "numeric" });
+  const hijri = getHijriDateStr(now);
+  $("#hdrHijriDate").textContent = hijri ? `হিজরি: ${hijri}` : "";
+  if ($("#dashPrayerDate")) $("#dashPrayerDate").textContent = formatDateBn(now);
+  if ($("#eventHijriToday")) $("#eventHijriToday").textContent = hijri ? `আজকের হিজরি: ${hijri}` : "";
+
+  if (currentUser) {
+    const name = currentUser.fullName || currentUser.username || "Admin";
+    $("#hdrUserName").textContent = name;
+    $("#hdrUserRole").textContent = currentUser.role || "Administrator";
+    $("#hdrAvatar").textContent = name.split(" ").map((w) => w[0]).join("").slice(0, 2).toUpperCase();
+  }
+}
+
+function renderPrayerWidget() {
+  const container = $("#dashPrayerList");
+  if (!container) return;
+  const now = new Date();
+  const nowMins = now.getHours() * 60 + now.getMinutes();
+
+  const prayers = [
+    {
+      key: "prayer_fajr", name: "ফজর", def: "05:12",
+      icon: `<svg viewBox="0 0 24 24" width="22" height="22" fill="none"><path d="M4 17h16" stroke="#f59e0b" stroke-width="2" stroke-linecap="round"/><path d="M7 17a5 5 0 0 1 10 0" fill="#fbbf24" stroke="#f59e0b" stroke-width="1.6"/><path d="M12 6v3M6.5 9.5l2 1.8M17.5 9.5l-2 1.8" stroke="#f59e0b" stroke-width="1.8" stroke-linecap="round"/></svg>`
+    },
+    {
+      key: "prayer_dhuhr", name: "যোহর", def: "12:30",
+      icon: `<svg viewBox="0 0 24 24" width="22" height="22" fill="none"><circle cx="12" cy="12" r="4.5" fill="#fbbf24" stroke="#f59e0b" stroke-width="1.6"/><path d="M12 3v2.2M12 18.8V21M3 12h2.2M18.8 12H21M5.6 5.6l1.6 1.6M16.8 16.8l1.6 1.6M18.4 5.6l-1.6 1.6M7.2 16.8l-1.6 1.6" stroke="#f59e0b" stroke-width="1.8" stroke-linecap="round"/></svg>`
+    },
+    {
+      key: "prayer_asr", name: "আসর", def: "15:55",
+      icon: `<svg viewBox="0 0 24 24" width="22" height="22" fill="none"><circle cx="15" cy="9" r="3.5" fill="#fbbf24"/><path d="M7 17h9a3.5 3.5 0 0 0 .4-7 4.5 4.5 0 0 0-8.6-1A3.5 3.5 0 0 0 7 17Z" fill="#cbd5e1" stroke="#94a3b8" stroke-width="1.4"/></svg>`
+    },
+    {
+      key: "prayer_maghrib", name: "মাগরিব", def: "17:17",
+      icon: `<svg viewBox="0 0 24 24" width="22" height="22" fill="none"><path d="M3 16h18" stroke="#ea580c" stroke-width="2" stroke-linecap="round"/><path d="M7 16a5 5 0 0 1 10 0" fill="#fb923c" stroke="#ea580c" stroke-width="1.6"/><path d="M5 19h14" stroke="#fdba74" stroke-width="1.6" stroke-linecap="round"/></svg>`
+    },
+    {
+      key: "prayer_isha", name: "এশা", def: "18:36",
+      icon: `<svg viewBox="0 0 24 24" width="22" height="22" fill="none"><path d="M19 14.5A7 7 0 0 1 9.5 5a7 7 0 1 0 9.5 9.5Z" fill="#1d4ed8" stroke="#1e40af" stroke-width="1.5"/></svg>`
+    }
+  ];
+
+  let nextAssigned = false;
+  container.innerHTML = prayers.map((p) => {
+    const raw = appSettings[p.key] || p.def;
+    const [hh, mm] = raw.split(":").map(Number);
+    const pMins = (hh || 0) * 60 + (mm || 0);
+    const diff = pMins - nowMins;
+    let statusHtml = "";
+    if (diff < 0) {
+      statusHtml = `<span class="prayer-status prayer-done">নামাজ আদায় হয়েছে</span>`;
+    } else {
+      const hLeft = Math.floor(diff / 60);
+      const mLeft = diff % 60;
+      const text = `বাকি: ${hLeft > 0 ? `${bnNum(hLeft)} ঘণ্টা ` : ""}${bnNum(mLeft)} মিনিট`;
+      const cls = !nextAssigned ? "prayer-next" : "prayer-wait";
+      nextAssigned = true;
+      statusHtml = `<span class="prayer-status ${cls}">${text}</span>`;
+    }
+    return `
+      <div class="prayer-row">
+        <div class="prayer-name">${p.icon}<span>${p.name}</span></div>
+        <div class="prayer-time">${formatTime12(raw)}</div>
+        ${statusHtml}
+      </div>
+    `;
+  }).join("");
+}
+
+function fillForm(formEl, data) {
+  if (!formEl || !data) return;
+  for (const el of formEl.elements) {
+    if (!el.name || data[el.name] === undefined) continue;
+    el.value = data[el.name];
+  }
+}
+
+function showPage(page) {
+  document.querySelectorAll(".page").forEach((p) => p.classList.add("hidden"));
+  const target = $("#page-" + page);
+  if (target) target.classList.remove("hidden");
+  document.querySelectorAll(".nav-item[data-page]").forEach((b) => b.classList.toggle("active", b.dataset.page === page));
+  $("#sidebar").classList.remove("open");
+  $("#sidebarBackdrop").classList.add("hidden");
+
+  const loaders = {
+    dashboard: loadDashboard,
+    profile: loadSettingsViews,
+    prayers: loadSettingsViews,
+    settings: loadSettingsViews,
+    members: loadMembers,
+    staff: loadStaff,
+    donations: loadDonations,
+    transactions: loadTransactions,
+    ledger: loadLedger,
+    invoices: loadInvoices,
+    events: loadEvents,
+    notices: loadNotices,
+    meetings: loadMeetings,
+    assets: loadAssets,
+    reports: loadReports,
+    committee: loadCommittee,
+    sms: loadSmsLogs,
+    users: loadUsers,
+    audit: loadAuditLogs
+  };
+  if (loaders[page]) loaders[page]();
+}
+
+function doLogoutUI() {
+  localStorage.removeItem("mosque_token");
+  localStorage.removeItem("mosque_user");
+  token = "";
+  currentUser = null;
+  clearInterval(prayerTimer);
+  $("#appView").classList.add("hidden");
+  $("#loginView").classList.remove("hidden");
+}
+
+function showApp() {
+  $("#loginView").classList.add("hidden");
+  $("#appView").classList.remove("hidden");
+  updateHeaderInfo();
+  clearInterval(prayerTimer);
+  prayerTimer = setInterval(renderPrayerWidget, 30_000);
+  showPage("dashboard");
+}
+
+// --- 1. Dashboard ---
+async function loadDashboard() {
+  try {
+    const data = await api("/dashboard");
+    appSettings = data.settings || appSettings;
+    updateHeaderInfo();
+    renderPrayerWidget();
+
+    const s = data.stats;
+    $("#kpiMembers").textContent = bnNum(s.members);
+    $("#kpiBalance").textContent = money(s.balance);
+    $("#kpiDonation").textContent = money(s.totalDonation);
+    $("#kpiExpenses").textContent = bnNum(s.expenseCount);
+
+    const invBox = $("#dashLatestInvoice");
+    if (data.latestInvoice) {
+      const inv = data.latestInvoice;
+      cacheData.latestInvoice = inv;
+      invBox.innerHTML = `
+        <div class="inv-kv"><span>ইনভয়েস নং:</span><span class="inv-no-pill">${esc(inv.invoice_no)}</span></div>
+        <div class="inv-kv"><span>তারিখ :</span><b>${formatDateBn(inv.date || inv.created_at)}</b></div>
+        <div class="inv-kv"><span>ধরন :</span><b>${esc(inv.invoice_type)}</b></div>
+        <div class="inv-kv"><span>দাতা :</span><b>${esc(inv.person)}</b></div>
+        <div class="inv-kv" style="border-bottom:0"><span>পরিমাণ :</span><b>${money(inv.total_amount)}</b></div>
+        <div class="stamp-wrap"><span class="stamp ${esc(inv.status)}">${inv.status === "Paid" ? "✓ " : ""}${esc(inv.status)}</span></div>
+        <button class="latest-inv-print-btn" type="button" id="dashPrintLatestBtn">
+          <svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2"><path d="M6 9V3h12v6M6 18H4a2 2 0 0 1-2-2v-5a2 2 0 0 1 2-2h16a2 2 0 0 1 2 2v5a2 2 0 0 1-2 2h-2"/><rect x="6" y="14" width="12" height="7"/></svg>
+          প্রিন্ট করুন
+        </button>
+      `;
+      $("#dashPrintLatestBtn").onclick = () => openInvoiceModal(inv);
+    } else {
+      invBox.innerHTML = `<p class="muted">এখনো কোনো ইনভয়েস তৈরি হয়নি।</p>`;
+    }
+
+    const actBox = $("#dashActivities");
+    if (data.recentActivities?.length) {
+      const actIcons = {
+        income: `<svg viewBox="0 0 24 24" width="14" height="14" fill="none" stroke="currentColor" stroke-width="2.2"><circle cx="12" cy="12" r="9"/><path d="M12 8v8M9 11h6"/></svg>`,
+        expense: `<svg viewBox="0 0 24 24" width="14" height="14" fill="none" stroke="currentColor" stroke-width="2.2"><rect x="3" y="6" width="18" height="12" rx="2"/><path d="M3 10h18"/></svg>`,
+        member: `<svg viewBox="0 0 24 24" width="14" height="14" fill="none" stroke="currentColor" stroke-width="2.2"><circle cx="12" cy="8" r="3.5"/><path d="M5 20c0-3.5 3.1-5.5 7-5.5s7 2 7 5.5"/></svg>`,
+        notice: `<svg viewBox="0 0 24 24" width="14" height="14" fill="none" stroke="currentColor" stroke-width="2.2"><path d="m3 11 13-5v12L3 13v-2Z"/></svg>`
+      };
+      actBox.innerHTML = data.recentActivities.map((a) => `
+        <div class="activity-item">
+          <div class="act-left">
+            <span class="act-badge ${esc(a.kind)}">${actIcons[a.kind] || actIcons.notice}</span>
+            <span>${esc(a.title)}</span>
+          </div>
+          <small>${formatDateBn(a.timeText)}</small>
+        </div>
+      `).join("");
+    } else {
+      actBox.innerHTML = `<p class="muted">কোনো সাম্প্রতিক কার্যক্রম নেই।</p>`;
+    }
+  } catch (e) {
+    toast(e.message, true);
+  }
+}
+
+// --- 2, 5, 18. Settings / Profile / Prayer Times ---
+async function loadSettingsViews() {
+  try {
+    appSettings = await api("/settings");
+    updateHeaderInfo();
+    fillForm($("#profileForm"), appSettings);
+    fillForm($("#prayerForm"), appSettings);
+    fillForm($("#settingsForm"), appSettings);
+  } catch (e) {
+    toast(e.message, true);
+  }
+}
+
+async function submitSettingsForm(formEl, successMsg) {
+  try {
+    const payload = Object.fromEntries(new FormData(formEl));
+    appSettings = await api("/settings", { method: "PUT", body: JSON.stringify(payload) });
+    updateHeaderInfo();
+    renderPrayerWidget();
+    toast(successMsg);
+  } catch (e) {
+    toast(e.message, true);
+  }
+}
+
+// --- 3. Members ---
+async function loadMembers() {
+  try {
+    const rows = await api("/members");
+    cacheData.members = rows;
+    renderMembersTable();
+
+    const sel = $("#feeMemberSelect");
+    sel.innerHTML = rows.length
+      ? rows.map((m) => `<option value="${esc(m.id)}" data-fee="${esc(m.monthly_fee)}">${esc(m.name)} (${esc(m.member_code || m.phone)})</option>`).join("")
+      : `<option value="">আগে সদস্য যোগ করুন</option>`;
+    if (rows[0]) {
+      $("#memberFeeForm [name=total_amount]").value = rows[0].monthly_fee || 500;
+    }
+  } catch (e) {
+    toast(e.message, true);
+  }
+}
+
+function renderMembersTable() {
+  const q = ($("#memberSearch").value || "").toLowerCase();
+  const rows = cacheData.members.filter((m) =>
+    `${m.member_code} ${m.name} ${m.phone} ${m.group}`.toLowerCase().includes(q)
+  );
+  $("#memberRows").innerHTML = rows.map((m) => `
+    <tr>
+      <td>${esc(m.member_code)}</td>
+      <td><b>${esc(m.name)}</b></td>
+      <td>${esc(m.phone)}</td>
+      <td>${esc(m.group)}</td>
+      <td>${money(m.monthly_fee)}</td>
+      <td><span class="badge ${esc(m.status)}">${esc(m.status)}</span></td>
+      <td class="btn-row">
+        <button class="mini-btn" onclick="editMember('${esc(m.id)}')">সম্পাদনা</button>
+        <button class="danger-btn" onclick="deleteRecord('/members','${esc(m.id)}',loadMembers)">মুছুন</button>
+      </td>
+    </tr>
+  `).join("") || `<tr><td colspan="7">কোনো সদস্য পাওয়া যায়নি।</td></tr>`;
+}
+
+window.editMember = (id) => {
+  const m = cacheData.members.find((x) => String(x.id) === String(id));
+  if (!m) return;
+  fillForm($("#memberForm"), m);
+  $("#memberCancelEdit").classList.remove("hidden");
+  window.scrollTo({ top: 0, behavior: "smooth" });
+};
+
+// --- 4. Staff ---
+async function loadStaff() {
+  try {
+    const rows = await api("/staff");
+    cacheData.staff = rows;
+    $("#staffRows").innerHTML = rows.map((s) => `
+      <tr>
+        <td><b>${esc(s.name)}</b></td>
+        <td>${esc(s.designation)}</td>
+        <td>${esc(s.phone)}</td>
+        <td>${money(s.salary)}</td>
+        <td>${formatDateBn(s.join_date)}</td>
+        <td><span class="badge ${esc(s.status)}">${esc(s.status)}</span></td>
+        <td class="btn-row">
+          <button class="mini-btn" onclick="editStaff('${esc(s.id)}')">সম্পাদনা</button>
+          <button class="danger-btn" onclick="deleteRecord('/staff','${esc(s.id)}',loadStaff)">মুছুন</button>
+        </td>
+      </tr>
+    `).join("") || `<tr><td colspan="7">কোনো স্টাফ নিবন্ধিত নেই।</td></tr>`;
+
+    const sel = $("#salaryStaffSelect");
+    sel.innerHTML = rows.length
+      ? rows.map((s) => `<option value="${esc(s.id)}" data-salary="${esc(s.salary)}">${esc(s.name)} (${esc(s.designation)})</option>`).join("")
+      : `<option value="">আগে ইমাম/কর্মচারী যোগ করুন</option>`;
+    if (rows[0]) {
+      $("#salaryForm [name=total_amount]").value = rows[0].salary || 0;
+    }
+  } catch (e) {
+    toast(e.message, true);
+  }
+}
+
+window.editStaff = (id) => {
+  const s = cacheData.staff.find((x) => String(x.id) === String(id));
+  if (!s) return;
+  fillForm($("#staffForm"), s);
+  $("#staffCancelEdit").classList.remove("hidden");
+  window.scrollTo({ top: 0, behavior: "smooth" });
+};
+
+// --- 6. Donations ---
+async function loadDonations() {
+  try {
+    const [tx, inv] = await Promise.all([api("/transactions"), api("/invoices")]);
+    cacheData.transactions = tx;
+    cacheData.invoices = inv;
+    const donations = inv.filter((i) => i.invoice_type === "অনুদানের ইনভয়েস");
+    $("#donationRows").innerHTML = donations.map((d) => `
+      <tr>
+        <td>${formatDateBn(d.date || d.created_at)}</td>
+        <td><span class="inv-no-pill">${esc(d.invoice_no)}</span></td>
+        <td><b>${esc(d.person)}</b></td>
+        <td>${esc(d.category)}</td>
+        <td>${money(d.total_amount)} <span class="badge ${esc(d.status)}">${esc(d.status)}</span></td>
+        <td>${esc(d.payment_method)}</td>
+        <td><button class="mini-btn" onclick="openInvoiceByNo('${esc(d.invoice_no)}')">রসিদ দেখুন</button></td>
+      </tr>
+    `).join("") || `<tr><td colspan="7">এখনো কোনো অনুদান নেই।</td></tr>`;
+  } catch (e) {
+    toast(e.message, true);
+  }
+}
+
+// --- 7. Transactions ---
+async function loadTransactions() {
+  try {
+    const [tx, inv] = await Promise.all([api("/transactions"), api("/invoices")]);
+    cacheData.transactions = tx;
+    cacheData.invoices = inv;
+    $("#transactionRows").innerHTML = tx.map((t) => `
+      <tr>
+        <td>${formatDateBn(t.date || t.created_at)}</td>
+        <td><span class="badge ${t.type === "আয়" ? "Paid" : "Unpaid"}">${esc(t.type)}</span></td>
+        <td>${esc(t.sub_type || "-")}</td>
+        <td>${esc(t.category)}</td>
+        <td>${esc(t.person)}</td>
+        <td><b>${money(t.paid_amount || t.amount)}</b></td>
+        <td><span class="inv-no-pill">${esc(t.invoice_no)}</span></td>
+        <td><button class="mini-btn" onclick="openInvoiceByNo('${esc(t.invoice_no)}')">ইনভয়েস</button></td>
+      </tr>
+    `).join("") || `<tr><td colspan="8">কোনো লেনদেন নেই।</td></tr>`;
+  } catch (e) {
+    toast(e.message, true);
+  }
+}
+
+// --- 8. Ledger ---
+async function loadLedger() {
+  try {
+    const [tx, inv] = await Promise.all([api("/transactions"), api("/invoices")]);
+    cacheData.transactions = tx;
+    cacheData.invoices = inv;
+    renderLedger();
+  } catch (e) {
+    toast(e.message, true);
+  }
+}
+
+function getFilteredLedgerRows() {
+  const typeF = $("#ledgerTypeFilter").value;
+  const from = $("#ledgerFrom").value;
+  const to = $("#ledgerTo").value;
+  const q = ($("#ledgerSearch").value || "").toLowerCase();
+
+  const chronological = [...cacheData.transactions].sort((a, b) =>
+    String(a.date || a.created_at).localeCompare(String(b.date || b.created_at))
+  );
+
+  let running = 0;
+  return chronological.map((t) => {
+    const val = Number(t.paid_amount || t.amount) || 0;
+    if (t.type === "আয়") running += val;
+    else running -= val;
+    return { ...t, val, running };
+  }).filter((t) => {
+    if (typeF && t.type !== typeF) return false;
+    const d = String(t.date || t.created_at).slice(0, 10);
+    if (from && d < from) return false;
+    if (to && d > to) return false;
+    if (q) {
+      const hay = `${t.category} ${t.person} ${t.invoice_no} ${t.note}`.toLowerCase();
+      if (!hay.includes(q)) return false;
+    }
+    return true;
+  });
+}
+
+function renderLedger() {
+  const rows = getFilteredLedgerRows();
+  let totalIn = 0;
+  let totalOut = 0;
+  rows.forEach((r) => {
+    if (r.type === "আয়") totalIn += r.val;
+    else totalOut += r.val;
+  });
+  $("#ledgerSummary").innerHTML = `
+    <span>মোট জমা: <b style="color:#15803d">${money(totalIn)}</b></span>
+    <span>মোট খরচ: <b style="color:#b91c1c">${money(totalOut)}</b></span>
+    <span>নিট স্থিতি: <b style="color:#0c4d3b">${money(totalIn - totalOut)}</b></span>
+  `;
+  $("#ledgerRows").innerHTML = [...rows].reverse().map((r) => `
+    <tr>
+      <td>${formatDateBn(r.date || r.created_at)}</td>
+      <td><button class="mini-btn" onclick="openInvoiceByNo('${esc(r.invoice_no)}')">${esc(r.invoice_no)}</button></td>
+      <td>${esc(r.category)}${r.note ? ` <small class="muted">(${esc(r.note)})</small>` : ""}</td>
+      <td>${esc(r.person)}</td>
+      <td style="color:#15803d;font-weight:700">${r.type === "আয়" ? money(r.val) : "-"}</td>
+      <td style="color:#b91c1c;font-weight:700">${r.type === "ব্যয়" ? money(r.val) : "-"}</td>
+      <td><b>${money(r.running)}</b></td>
+    </tr>
+  `).join("") || `<tr><td colspan="7">লেজারে কোনো এন্ট্রি নেই।</td></tr>`;
+}
+
+// --- 9. Invoices & Modal ---
+async function loadInvoices() {
+  try {
+    const q = encodeURIComponent($("#invSearch").value || "");
+    const type = encodeURIComponent($("#invTypeFilter").value || "");
+    const status = encodeURIComponent($("#invStatusFilter").value || "");
+    const rows = await api(`/invoices?q=${q}&type=${type}&status=${status}`);
+    cacheData.invoices = rows;
+
+    $("#invoiceRows").innerHTML = rows.map((inv) => `
+      <tr>
+        <td><span class="inv-no-pill">${esc(inv.invoice_no)}</span></td>
+        <td>${formatDateBn(inv.date || inv.created_at)}</td>
+        <td>${esc(inv.invoice_type)}</td>
+        <td><b>${esc(inv.person)}</b><br><small class="muted">${esc(inv.category)}</small></td>
+        <td>${money(inv.total_amount)}</td>
+        <td>${money(inv.paid_amount)}</td>
+        <td>${money(inv.due_amount)}</td>
+        <td><span class="badge ${esc(inv.status)}">${esc(inv.status)}</span></td>
+        <td class="btn-row">
+          <button class="mini-btn" onclick="openInvoiceById('${esc(inv.id)}')">দেখুন / প্রিন্ট</button>
+          ${Number(inv.due_amount) > 0 ? `<button class="mini-btn" onclick="payDueInvoice('${esc(inv.id)}')">পরিশোধ</button>` : ""}
+        </td>
+      </tr>
+    `).join("") || `<tr><td colspan="9">কোনো ইনভয়েস পাওয়া যায়নি।</td></tr>`;
+  } catch (e) {
+    toast(e.message, true);
+  }
+}
+
+window.openInvoiceById = (id) => {
+  const inv = cacheData.invoices.find((i) => String(i.id) === String(id));
+  if (inv) openInvoiceModal(inv);
+};
+
+window.openInvoiceByNo = async (invNo) => {
+  let inv = cacheData.invoices.find((i) => i.invoice_no === invNo);
+  if (!inv) {
+    const list = await api(`/invoices?q=${encodeURIComponent(invNo)}`).catch(() => []);
+    inv = list.find((i) => i.invoice_no === invNo);
+  }
+  if (inv) openInvoiceModal(inv);
+  else toast("ইনভয়েসটি খুঁজে পাওয়া যায়নি।", true);
+};
+
+function renderInvoiceSheet(inv, format) {
+  const area = $("#printArea");
+  area.className = `invoice-sheet ${format === "80mm" ? "format-80mm" : "format-a4"}`;
+  document.body.classList.toggle("print-80mm", format === "80mm");
+
+  area.innerHTML = `
+    <div class="inv-header">
+      <h2>☪ ${esc(appSettings.mosque_name || "ইসলামিয়া জামে মসজিদ")}</h2>
+      <p>${esc(appSettings.mosque_address || "")}</p>
+      <p>ফোন: ${esc(appSettings.mosque_phone || "")}</p>
+    </div>
+    <div class="inv-title-bar">
+      <span>${esc(inv.invoice_type || "মানি রিসিট")}</span>
+      <span class="stamp ${esc(inv.status)}">${esc(inv.status)}</span>
+    </div>
+    <div class="inv-meta-grid">
+      <div><strong>ইনভয়েস নং:</strong> ${esc(inv.invoice_no)}</div>
+      <div><strong>তারিখ:</strong> ${formatDateBn(inv.date || inv.created_at)}</div>
+      <div><strong>নাম / দাতা / প্রাপক:</strong> ${esc(inv.person)}</div>
+      <div><strong>মোবাইল:</strong> ${esc(inv.phone || "-")}</div>
+      <div><strong>পেমেন্ট মাধ্যম:</strong> ${esc(inv.payment_method || "নগদ")}</div>
+      <div><strong>প্রস্তুতকারী:</strong> ${esc(inv.created_by || "Admin")}</div>
+    </div>
+    <table class="inv-table">
+      <thead><tr><th>বিবরণ / খাত</th><th>ধরন</th><th style="text-align:right">টাকা</th></tr></thead>
+      <tbody>
+        <tr>
+          <td>${esc(inv.category)}${inv.note ? `<br><small>${esc(inv.note)}</small>` : ""}</td>
+          <td>${esc(inv.tx_type)}</td>
+          <td style="text-align:right"><b>${money(inv.total_amount)}</b></td>
+        </tr>
+      </tbody>
+    </table>
+    <div class="inv-totals">
+      <div class="row"><span>মোট বিল:</span><b>${money(inv.total_amount)}</b></div>
+      <div class="row"><span>পরিশোধিত:</span><b style="color:#15803d">${money(inv.paid_amount)}</b></div>
+      <div class="row"><span>বকেয়া:</span><b style="color:#b91c1c">${money(inv.due_amount)}</b></div>
+    </div>
+    <div class="inv-signs">
+      <div>গ্রহীতা / দাতার স্বাক্ষর</div>
+      <div>কোষাধ্যক্ষ / আদায়কারী</div>
+    </div>
+    <div class="inv-footer">
+      ${esc(appSettings.invoice_footer || "আল্লাহ আপনার দান কবুল করুন।")}
+    </div>
+  `;
+}
+
+function openInvoiceModal(inv) {
+  activeInvoice = inv;
+  const defFormat = appSettings.default_print_format === "80mm" ? "80mm" : "A4";
+  renderInvoiceSheet(inv, defFormat);
+  $("#modalPayDueBtn").classList.toggle("hidden", !(Number(inv.due_amount) > 0));
+  $("#invoiceModal").classList.remove("hidden");
+}
+
+function triggerPrint(format) {
+  if (!activeInvoice) return;
+  renderInvoiceSheet(activeInvoice, format);
+  document.body.classList.add("printing-invoice");
+  window.print();
+  setTimeout(() => document.body.classList.remove("printing-invoice"), 400);
+}
+
+window.payDueInvoice = async (id) => {
+  const inv = cacheData.invoices.find((i) => String(i.id) === String(id)) || activeInvoice;
+  if (!inv) return;
+  const val = prompt(`বকেয়া পরিমাণ: ${inv.due_amount} টাকা।\nকত টাকা পরিশোধ করবেন?`, inv.due_amount);
+  if (val === null) return;
+  try {
+    const updated = await api(`/invoices/${id}/pay`, {
+      method: "POST",
+      body: JSON.stringify({ add_amount: Number(val) })
+    });
+    toast("বকেয়া পরিশোধ সম্পন্ন ও লেজারে যুক্ত হয়েছে।");
+    if (activeInvoice && String(activeInvoice.id) === String(id)) {
+      openInvoiceModal(updated);
+    }
+    loadInvoices();
+  } catch (e) {
+    toast(e.message, true);
+  }
+};
+
+// --- 10, 11, 12, 13, 15 Simple Modules ---
+async function loadEvents() {
+  try {
+    const rows = await api("/events");
+    cacheData.events = rows;
+    $("#eventRows").innerHTML = rows.map((ev) => `
+      <tr>
+        <td>${formatDateBn(ev.date)} ${ev.time ? `<small>(${formatTime12(ev.time)})</small>` : ""}</td>
+        <td>${esc(ev.hijri_date || "-")}</td>
+        <td><b>${esc(ev.title)}</b></td>
+        <td>${esc(ev.event_type)}</td>
+        <td>${esc(ev.venue)}</td>
+        <td><span class="badge ${esc(ev.status)}">${esc(ev.status)}</span></td>
+        <td><button class="danger-btn" onclick="deleteRecord('/events','${esc(ev.id)}',loadEvents)">মুছুন</button></td>
+      </tr>
+    `).join("") || `<tr><td colspan="7">কোনো ইভেন্ট নেই।</td></tr>`;
+  } catch (e) { toast(e.message, true); }
+}
+
+async function loadNotices() {
+  try {
+    const rows = await api("/notices");
+    cacheData.notices = rows;
+    $("#noticeList").innerHTML = rows.map((n) => `
+      <div class="notice-card ${n.priority === "জরুরি" ? "urgent" : ""}">
+        <div class="panel-head" style="margin-bottom:6px">
+          <strong>${esc(n.title)}</strong>
+          <div class="btn-row">
+            <span class="badge ${n.priority === "জরুরি" ? "জরুরি" : "সক্রিয়"}">${esc(n.priority)}</span>
+            <small class="muted">${formatDateBn(n.date || n.created_at)}</small>
+            <button class="danger-btn" onclick="deleteRecord('/notices','${esc(n.id)}',loadNotices)">মুছুন</button>
+          </div>
+        </div>
+        <p style="margin:4px 0 0">${esc(n.content)}</p>
+      </div>
+    `).join("") || `<p class="muted">কোনো নোটিশ প্রকাশিত হয়নি।</p>`;
+  } catch (e) { toast(e.message, true); }
+}
+
+async function loadMeetings() {
+  try {
+    const rows = await api("/meetings");
+    cacheData.meetings = rows;
+    $("#meetingRows").innerHTML = rows.map((m) => `
+      <tr>
+        <td>${formatDateBn(m.date)}</td>
+        <td><b>${esc(m.title)}</b><br><small class="muted">${esc(m.agenda)}</small></td>
+        <td>${esc(m.location)}</td>
+        <td>${esc(m.decisions || "-")}</td>
+        <td><span class="badge ${esc(m.status)}">${esc(m.status)}</span></td>
+        <td><button class="danger-btn" onclick="deleteRecord('/meetings','${esc(m.id)}',loadMeetings)">মুছুন</button></td>
+      </tr>
+    `).join("") || `<tr><td colspan="6">কোনো মিটিং নেই।</td></tr>`;
+  } catch (e) { toast(e.message, true); }
+}
+
+async function loadAssets() {
+  try {
+    const rows = await api("/assets");
+    cacheData.assets = rows;
+    $("#assetRows").innerHTML = rows.map((a) => `
+      <tr>
+        <td>${esc(a.asset_code)}</td>
+        <td><b>${esc(a.name)}</b></td>
+        <td>${esc(a.category)}</td>
+        <td>${bnNum(a.quantity)}</td>
+        <td>${money((Number(a.quantity) || 0) * (Number(a.unit_value) || 0))}</td>
+        <td><span class="badge ${esc(a.condition)}">${esc(a.condition)}</span></td>
+        <td>${a.last_maintenance ? formatDateBn(a.last_maintenance) : "-"}</td>
+        <td class="btn-row">
+          <button class="mini-btn" onclick="logAssetMaintenance('${esc(a.id)}','${esc(a.name)}')">রক্ষণাবেক্ষণ</button>
+          <button class="danger-btn" onclick="deleteRecord('/assets','${esc(a.id)}',loadAssets)">মুছুন</button>
+        </td>
+      </tr>
+    `).join("") || `<tr><td colspan="8">কোনো সম্পদ নিবন্ধিত নেই।</td></tr>`;
+  } catch (e) { toast(e.message, true); }
+}
+
+window.logAssetMaintenance = async (id, name) => {
+  const costStr = prompt(`"${name}"-এর রক্ষণাবেক্ষণ খরচ (৳) লিখুন (খরচ না থাকলে 0 দিন):`, "0");
+  if (costStr === null) return;
+  const note = prompt("মেরামত / রক্ষণাবেক্ষণের বিবরণ লিখুন:", "নিয়মিত সার্ভিসিং") || "নিয়মিত রক্ষণাবেক্ষণ";
+  try {
+    const res = await api(`/assets/${id}/maintenance`, {
+      method: "POST",
+      body: JSON.stringify({ cost: Number(costStr) || 0, note, condition: "ভালো" })
+    });
+    toast("রক্ষণাবেক্ষণ তথ্য সংরক্ষিত হয়েছে।");
+    loadAssets();
+    if (res.financial?.invoice) openInvoiceModal(res.financial.invoice);
+  } catch (e) { toast(e.message, true); }
+};
+
+// --- 14. Reports ---
+async function loadReports() {
+  try {
+    const r = await api("/reports");
+    const s = r.summary;
+    $("#reportSummaryGrid").innerHTML = `
+      <article class="kpi-card kpi-green"><div class="kpi-icon">📈</div><div class="kpi-body"><b>${money(s.totalIncome)}</b><span>মোট আদায়কৃত আয়</span></div></article>
+      <article class="kpi-card kpi-orange"><div class="kpi-icon">📉</div><div class="kpi-body"><b>${money(s.totalExpense)}</b><span>মোট ব্যয়</span></div></article>
+      <article class="kpi-card kpi-blue"><div class="kpi-icon">🏦</div><div class="kpi-body"><b>${money(s.balance)}</b><span>নিট তহবিল</span></div></article>
+      <article class="kpi-card kpi-purple"><div class="kpi-icon">⏳</div><div class="kpi-body"><b>${money(s.totalDue)}</b><span>মোট বকেয়া ইনভয়েস</span></div></article>
+    `;
+    $("#reportIncomeRows").innerHTML = Object.entries(r.incomeByCategory)
+      .map(([k, v]) => `<tr><td>${esc(k)}</td><td><b>${money(v)}</b></td></tr>`).join("") || `<tr><td colspan="2">তথ্য নেই</td></tr>`;
+    $("#reportExpenseRows").innerHTML = Object.entries(r.expenseByCategory)
+      .map(([k, v]) => `<tr><td>${esc(k)}</td><td><b>${money(v)}</b></td></tr>`).join("") || `<tr><td colspan="2">তথ্য নেই</td></tr>`;
+    $("#reportMonthlyRows").innerHTML = Object.entries(r.monthly).sort().reverse()
+      .map(([m, v]) => `<tr><td>${esc(m)}</td><td>${money(v.income)}</td><td>${money(v.expense)}</td><td><b>${money(v.income - v.expense)}</b></td></tr>`).join("") || `<tr><td colspan="4">তথ্য নেই</td></tr>`;
+  } catch (e) { toast(e.message, true); }
+}
+
+// --- 15. Committee ---
+async function loadCommittee() {
+  try {
+    const rows = await api("/committee");
+    cacheData.committee = rows;
+    $("#committeeRows").innerHTML = rows.map((c) => `
+      <tr>
+        <td><b>${esc(c.name)}</b></td>
+        <td>${esc(c.designation)}</td>
+        <td>${esc(c.responsibility || "-")}</td>
+        <td>${esc(c.phone)}</td>
+        <td>${esc(c.term_start || "-")} → ${esc(c.term_end || "-")}</td>
+        <td><span class="badge ${esc(c.status)}">${esc(c.status)}</span></td>
+        <td><button class="danger-btn" onclick="deleteRecord('/committee','${esc(c.id)}',loadCommittee)">মুছুন</button></td>
+      </tr>
+    `).join("") || `<tr><td colspan="7">কমিটির কোনো সদস্য নেই।</td></tr>`;
+  } catch (e) { toast(e.message, true); }
+}
+
+// --- 16. SMS ---
+async function loadSmsLogs() {
+  try {
+    const rows = await api("/sms/logs");
+    $("#smsLogRows").innerHTML = rows.map((l) => `
+      <tr>
+        <td>${formatDateBn(l.created_at)}</td>
+        <td>${esc(l.group || "-")}</td>
+        <td>${bnNum(l.recipient_count)} জন</td>
+        <td>${esc(l.message)}</td>
+        <td>${esc(l.status)}</td>
+      </tr>
+    `).join("") || `<tr><td colspan="5">কোনো SMS ইতিহাস নেই।</td></tr>`;
+  } catch (e) { toast(e.message, true); }
+}
+
+// --- 17. Users ---
+async function loadUsers() {
+  try {
+    const rows = await api("/users");
+    $("#userRows").innerHTML = rows.map((u) => `
+      <tr>
+        <td><b>${esc(u.username)}</b></td>
+        <td>${esc(u.full_name)}</td>
+        <td>${esc(u.role)}</td>
+        <td>${esc(u.phone || "-")}</td>
+        <td><span class="badge ${esc(u.status)}">${esc(u.status)}</span></td>
+        <td>${u.last_login ? formatDateBn(u.last_login) : "-"}</td>
+        <td><button class="danger-btn" onclick="deleteRecord('/users','${esc(u.id)}',loadUsers)">মুছুন</button></td>
+      </tr>
+    `).join("") || `<tr><td colspan="7">অতিরিক্ত কোনো ব্যবহারকারী তৈরি করা হয়নি।</td></tr>`;
+  } catch (e) { toast(e.message, true); }
+}
+
+// --- 19. Audit Log ---
+async function loadAuditLogs() {
+  try {
+    const rows = await api("/audit-logs");
+    $("#auditRows").innerHTML = rows.map((a) => `
+      <tr>
+        <td>${new Date(a.created_at).toLocaleString("bn-BD")}</td>
+        <td><b>${esc(a.username)}</b></td>
+        <td>${esc(a.action)}</td>
+        <td>${esc(a.module)}</td>
+        <td>${esc(a.details)}</td>
+      </tr>
+    `).join("") || `<tr><td colspan="5">কোনো অডিট লগ নেই।</td></tr>`;
+  } catch (e) { toast(e.message, true); }
+}
+
+window.deleteRecord = async (basePath, id, reloadFn) => {
+  if (!confirm("আপনি কি নিশ্চিতভাবে তথ্যটি মুছে ফেলতে চান?")) return;
+  try {
+    await api(`${basePath}/${id}`, { method: "DELETE" });
+    toast("তথ্যটি মুছে ফেলা হয়েছে।");
+    reloadFn();
+  } catch (e) { toast(e.message, true); }
+};
+
+// --- Event Listeners ---
+$("#loginForm").addEventListener("submit", async (e) => {
+  e.preventDefault();
+  $("#loginError").textContent = "";
+  try {
+    const payload = Object.fromEntries(new FormData(e.target));
+    const res = await fetch("/api/login", {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify(payload)
+    });
+    const d = await res.json();
+    if (!res.ok) throw new Error(d.error || "লগইন ব্যর্থ হয়েছে।");
+    token = d.token;
+    currentUser = d.user;
+    localStorage.setItem("mosque_token", token);
+    localStorage.setItem("mosque_user", JSON.stringify(currentUser));
+    showApp();
+  } catch (err) {
+    $("#loginError").textContent = err.message;
+  }
+});
+
+$("#logoutBtn").onclick = async () => {
+  try { await api("/logout", { method: "POST" }); } catch {}
+  doLogoutUI();
+};
+
+$("#menuToggle").onclick = () => {
+  $("#sidebar").classList.toggle("open");
+  $("#sidebarBackdrop").classList.toggle("hidden");
+};
+$("#sidebarBackdrop").onclick = () => {
+  $("#sidebar").classList.remove("open");
+  $("#sidebarBackdrop").classList.add("hidden");
+};
+
+$("#nav").addEventListener("click", (e) => {
+  const b = e.target.closest("[data-page]");
+  if (b) showPage(b.dataset.page);
+});
+document.addEventListener("click", (e) => {
+  const b = e.target.closest("[data-go]");
+  if (b) showPage(b.dataset.go);
+});
+
+$("#profileForm").addEventListener("submit", (e) => { e.preventDefault(); submitSettingsForm(e.target, "মসজিদ প্রোফাইল সংরক্ষিত হয়েছে।"); });
+$("#prayerForm").addEventListener("submit", (e) => { e.preventDefault(); submitSettingsForm(e.target, "নামাজের সময়সূচি সংরক্ষিত হয়েছে।"); });
+$("#settingsForm").addEventListener("submit", (e) => { e.preventDefault(); submitSettingsForm(e.target, "সিস্টেম সেটিংস সংরক্ষিত হয়েছে।"); });
+
+$("#memberForm").addEventListener("submit", async (e) => {
+  e.preventDefault();
+  const data = Object.fromEntries(new FormData(e.target));
+  try {
+    if (data.id) await api(`/members/${data.id}`, { method: "PUT", body: JSON.stringify(data) });
+    else await api("/members", { method: "POST", body: JSON.stringify(data) });
+    e.target.reset();
+    e.target.querySelector("[name=id]").value = "";
+    $("#memberCancelEdit").classList.add("hidden");
+    toast("সদস্য তথ্য সংরক্ষিত হয়েছে।");
+    loadMembers();
+  } catch (err) { toast(err.message, true); }
+});
+$("#memberCancelEdit").onclick = () => {
+  $("#memberForm").reset();
+  $("#memberForm [name=id]").value = "";
+  $("#memberCancelEdit").classList.add("hidden");
+};
+$("#memberSearch").addEventListener("input", renderMembersTable);
+
+$("#feeMemberSelect").addEventListener("change", (e) => {
+  const fee = e.target.selectedOptions[0]?.dataset.fee;
+  if (fee !== undefined) $("#memberFeeForm [name=total_amount]").value = fee;
+});
+$("#memberFeeForm").addEventListener("submit", async (e) => {
+  e.preventDefault();
+  const data = Object.fromEntries(new FormData(e.target));
+  if (!data.member_id) return toast("সদস্য নির্বাচন করুন।", true);
+  try {
+    const res = await api(`/members/${data.member_id}/pay-fee`, { method: "POST", body: JSON.stringify(data) });
+    e.target.reset();
+    toast("সদস্য চাঁদার রসিদ তৈরি হয়েছে!");
+    openInvoiceModal(res.invoice);
+  } catch (err) { toast(err.message, true); }
+});
+
+$("#staffForm").addEventListener("submit", async (e) => {
+  e.preventDefault();
+  const data = Object.fromEntries(new FormData(e.target));
+  try {
+    if (data.id) await api(`/staff/${data.id}`, { method: "PUT", body: JSON.stringify(data) });
+    else await api("/staff", { method: "POST", body: JSON.stringify(data) });
+    e.target.reset();
+    e.target.querySelector("[name=id]").value = "";
+    $("#staffCancelEdit").classList.add("hidden");
+    toast("স্টাফ তথ্য সংরক্ষিত হয়েছে।");
+    loadStaff();
+  } catch (err) { toast(err.message, true); }
+});
+$("#staffCancelEdit").onclick = () => {
+  $("#staffForm").reset();
+  $("#staffForm [name=id]").value = "";
+  $("#staffCancelEdit").classList.add("hidden");
+};
+$("#salaryStaffSelect").addEventListener("change", (e) => {
+  const sal = e.target.selectedOptions[0]?.dataset.salary;
+  if (sal !== undefined) $("#salaryForm [name=total_amount]").value = sal;
+});
+$("#salaryForm").addEventListener("submit", async (e) => {
+  e.preventDefault();
+  const data = Object.fromEntries(new FormData(e.target));
+  if (!data.staff_id) return toast("কর্মচারী নির্বাচন করুন।", true);
+  try {
+    const res = await api(`/staff/${data.staff_id}/pay-salary`, { method: "POST", body: JSON.stringify(data) });
+    e.target.reset();
+    toast("বেতন রসিদ তৈরি হয়েছে!");
+    openInvoiceModal(res.invoice);
+  } catch (err) { toast(err.message, true); }
+});
+
+$("#donationForm").addEventListener("submit", async (e) => {
+  e.preventDefault();
+  const data = Object.fromEntries(new FormData(e.target));
+  try {
+    const res = await api("/transactions", {
+      method: "POST",
+      body: JSON.stringify({ ...data, type: "আয়", sub_type: "অনুদান", invoice_type: "অনুদানের ইনভয়েস" })
+    });
+    e.target.reset();
+    toast("অনুদান ও ইনভয়েস সংরক্ষিত হয়েছে!");
+    loadDonations();
+    openInvoiceModal(res.invoice);
+  } catch (err) { toast(err.message, true); }
+});
+
+$("#transactionForm").addEventListener("submit", async (e) => {
+  e.preventDefault();
+  const data = Object.fromEntries(new FormData(e.target));
+  try {
+    const res = await api("/transactions", { method: "POST", body: JSON.stringify(data) });
+    e.target.reset();
+    toast("লেনদেন ও ইনভয়েস সংরক্ষিত হয়েছে!");
+    loadTransactions();
+    openInvoiceModal(res.invoice);
+  } catch (err) { toast(err.message, true); }
+});
+
+["ledgerTypeFilter", "ledgerFrom", "ledgerTo", "ledgerSearch"].forEach((id) => {
+  $("#" + id).addEventListener("input", renderLedger);
+});
+$("#ledgerExportCsv").onclick = () => {
+  const rows = getFilteredLedgerRows();
+  const header = ["Date", "Invoice No", "Type", "Category", "Person", "Amount", "Running Balance", "Note"];
+  const csv = [header.join(",")].concat(rows.map((r) => [
+    r.date || r.created_at, r.invoice_no, r.type, r.category, r.person, r.val, r.running, r.note
+  ].map((c) => `"${String(c ?? "").replace(/"/g, '""')}"`).join(","))).join("\n");
+  const blob = new Blob(["\uFEFF" + csv], { type: "text/csv;charset=utf-8;" });
+  const a = document.createElement("a");
+  a.href = URL.createObjectURL(blob);
+  a.download = `mosque-ledger-${new Date().toISOString().slice(0, 10)}.csv`;
+  a.click();
+};
+
+["invSearch", "invTypeFilter", "invStatusFilter"].forEach((id) => {
+  $("#" + id).addEventListener("input", loadInvoices);
+});
+
+function bindSimpleForm(formId, apiPath, successMsg, reloadFn) {
+  $(formId).addEventListener("submit", async (e) => {
+    e.preventDefault();
+    const data = Object.fromEntries(new FormData(e.target));
+    try {
+      if (data.id) await api(`${apiPath}/${data.id}`, { method: "PUT", body: JSON.stringify(data) });
+      else await api(apiPath, { method: "POST", body: JSON.stringify(data) });
+      e.target.reset();
+      toast(successMsg);
+      reloadFn();
+    } catch (err) { toast(err.message, true); }
+  });
+}
+
+bindSimpleForm("#eventForm", "/events", "ইভেন্ট সংরক্ষিত হয়েছে।", loadEvents);
+bindSimpleForm("#noticeForm", "/notices", "নোটিশ প্রকাশিত হয়েছে।", loadNotices);
+bindSimpleForm("#meetingForm", "/meetings", "মিটিং সংরক্ষিত হয়েছে।", loadMeetings);
+bindSimpleForm("#assetForm", "/assets", "সম্পদ সংরক্ষিত হয়েছে।", loadAssets);
+bindSimpleForm("#committeeForm", "/committee", "কমিটি সদস্য সংরক্ষিত হয়েছে।", loadCommittee);
+
+$("#smsGroupSelect").addEventListener("change", (e) => {
+  $("#smsCustomNumbersWrap").classList.toggle("hidden", e.target.value !== "কাস্টম নম্বর");
+});
+$("#smsTemplateSelect").addEventListener("change", (e) => {
+  if (e.target.value) $("#smsMessageBox").value = e.target.value;
+});
+$("#smsForm").addEventListener("submit", async (e) => {
+  e.preventDefault();
+  const data = Object.fromEntries(new FormData(e.target));
+  if (!confirm("নির্বাচিত প্রাপকদের SMS পাঠাতে চান?")) return;
+  try {
+    const r = await api("/sms/bulk", { method: "POST", body: JSON.stringify(data) });
+    $("#smsResult").textContent = `মোট: ${bnNum(r.total)}, সফল: ${bnNum(r.sent)}, ব্যর্থ: ${bnNum(r.failed)}`;
+    toast("SMS প্রসেস সম্পন্ন হয়েছে।");
+    loadSmsLogs();
+  } catch (err) { toast(err.message, true); }
+});
+
+$("#userForm").addEventListener("submit", async (e) => {
+  e.preventDefault();
+  try {
+    await api("/users", { method: "POST", body: JSON.stringify(Object.fromEntries(new FormData(e.target))) });
+    e.target.reset();
+    toast("নতুন ব্যবহারকারী তৈরি হয়েছে।");
+    loadUsers();
+  } catch (err) { toast(err.message, true); }
+});
+
+$("#downloadBackupBtn").onclick = async () => {
+  try {
+    const res = await fetch("/api/backup", { headers: { Authorization: "Bearer " + token } });
+    if (!res.ok) throw new Error("ব্যাকআপ ডাউনলোড ব্যর্থ হয়েছে।");
+    const blob = await res.blob();
+    const a = document.createElement("a");
+    a.href = URL.createObjectURL(blob);
+    a.download = `mosque-backup-${new Date().toISOString().slice(0, 10)}.json`;
+    a.click();
+    toast("ব্যাকআপ ডাউনলোড শুরু হয়েছে।");
+  } catch (err) { toast(err.message, true); }
+};
+
+$("#refreshAuditBtn").onclick = loadAuditLogs;
+$("#printA4Btn").onclick = () => triggerPrint("A4");
+$("#print80Btn").onclick = () => triggerPrint("80mm");
+$("#modalPayDueBtn").onclick = () => { if (activeInvoice) payDueInvoice(activeInvoice.id); };
+$("#closeInvoiceModal").onclick = () => {
+  $("#invoiceModal").classList.add("hidden");
+  document.body.classList.remove("print-80mm");
+};
+
+const closeNameModal = () => $("#mosqueNameModal").classList.add("hidden");
+$("#openMosqueNameModal").onclick = () => {
+  fillForm($("#quickMosqueNameForm"), {
+    mosque_name: appSettings.mosque_name || "ইসলামিয়া জামে মসজিদ",
+    mosque_motto: appSettings.mosque_motto || "সত্যের পথে, শান্তির বার্তা"
+  });
+  $("#mosqueNameModal").classList.remove("hidden");
+};
+$("#closeMosqueNameModal").onclick = closeNameModal;
+$("#cancelMosqueNameModal").onclick = closeNameModal;
+$("#quickMosqueNameForm").addEventListener("submit", async (e) => {
+  e.preventDefault();
+  await submitSettingsForm(e.target, "মসজিদের নাম পরিবর্তন ও সংরক্ষণ হয়েছে।");
+  closeNameModal();
+});
+
+if (token) showApp();

@@ -1,0 +1,972 @@
+<!doctype html>
+<html lang="bn">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width,initial-scale=1">
+  <meta name="theme-color" content="#0b3e33">
+  <title>মসজিদ ব্যবস্থাপনা — Mosque Management System</title>
+  <link rel="stylesheet" href="/style.css">
+</head>
+<body>
+  <!-- Login View -->
+  <div class="login-wrap" id="loginView">
+    <form class="login-card" id="loginForm">
+      <div class="login-brand">
+        <div class="brand-mark">☪</div>
+        <div>
+          <h1>মসজিদ ব্যবস্থাপনা</h1>
+          <p>Mosque Management System</p>
+        </div>
+      </div>
+      <label>ইউজারনেম
+        <input name="username" value="admin" required autocomplete="username">
+      </label>
+      <label>পাসওয়ার্ড
+        <input name="password" type="password" required autocomplete="current-password" placeholder="পাসওয়ার্ড লিখুন">
+      </label>
+      <button class="primary full-btn" type="submit">লগইন করুন</button>
+      <p class="error" id="loginError"></p>
+    </form>
+  </div>
+
+  <!-- Main App Shell -->
+  <div class="app hidden" id="appView">
+    <div class="sidebar-backdrop hidden" id="sidebarBackdrop"></div>
+    <aside class="sidebar" id="sidebar">
+      <div class="brand">
+        <div class="brand-icon" aria-hidden="true">
+          <svg viewBox="0 0 80 56" width="66" height="46" fill="none">
+            <path d="M40 3l1.5 4.5M37.5 6a3 3 0 0 0 5 0" stroke="#f6d983" stroke-width="1.6" stroke-linecap="round"/>
+            <path d="M25 30c0-8.5 6.7-15.5 15-15.5S55 21.5 55 30v20H25V30Z" fill="#ffffff"/>
+            <path d="M13 24h5v26h-5V24Zm49 0h5v26h-5V24Z" fill="#e4f2ec"/>
+            <path d="M15.5 13l2.8 11h-5.6l2.8-11Zm49 0l2.8 11h-5.6l2.8-11Z" fill="#f6d983"/>
+            <path d="M35 50V39a5 5 0 0 1 10 0v11H35Z" fill="#073d30"/>
+            <path d="M9 50h62" stroke="#b9ddd0" stroke-width="2" stroke-linecap="round"/>
+          </svg>
+        </div>
+        <div class="brand-text">
+          <strong>মসজিদ ব্যবস্থাপনা</strong>
+          <small>Mosque Management System</small>
+        </div>
+      </div>
+
+      <nav id="nav">
+        <button class="nav-item active" data-page="dashboard">
+          <svg class="nav-svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9"><path d="M3 10.5 12 3l9 7.5V20a1 1 0 0 1-1 1h-5v-6H9v6H4a1 1 0 0 1-1-1v-9.5Z"/></svg>
+          <span class="nav-label">ড্যাশবোর্ড</span>
+        </button>
+        <button class="nav-item" data-page="profile">
+          <svg class="nav-svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9"><circle cx="12" cy="8" r="4"/><path d="M4 20c0-3.8 3.6-6 8-6s8 2.2 8 6"/></svg>
+          <span class="nav-label">মসজিদের তথ্য ও প্রোফাইল</span><span class="chev">›</span>
+        </button>
+        <button class="nav-item" data-page="members">
+          <svg class="nav-svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9"><circle cx="9" cy="8" r="3.2"/><path d="M2.5 19.5c0-3 2.9-5 6.5-5s6.5 2 6.5 5"/><circle cx="17" cy="9" r="2.5"/><path d="M16.5 14.8c2.6.3 4.5 1.9 4.5 4.7"/></svg>
+          <span class="nav-label">মুসল্লি ও সদস্য ব্যবস্থাপনা</span><span class="chev">›</span>
+        </button>
+        <button class="nav-item" data-page="staff">
+          <svg class="nav-svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9"><circle cx="12" cy="8" r="3.5"/><path d="M5 20c0-3.5 3.1-5.5 7-5.5s7 2 7 5.5"/><path d="M9 5.2c1-.8 5-.8 6 0"/></svg>
+          <span class="nav-label">ইমাম ও মুয়াজ্জিন ব্যবস্থাপনা</span><span class="chev">›</span>
+        </button>
+        <button class="nav-item" data-page="prayers">
+          <svg class="nav-svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9"><circle cx="12" cy="12" r="9"/><path d="M12 7v5l3.5 2"/></svg>
+          <span class="nav-label">নামাজের সময়সূচি</span>
+        </button>
+        <button class="nav-item" data-page="donations">
+          <svg class="nav-svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9"><circle cx="12" cy="8" r="3.5"/><path d="M12 6.5v3M4 16l4-2h5l3 2M3 16v4h11l5-3"/></svg>
+          <span class="nav-label">দান ও অনুদান ব্যবস্থাপনা</span><span class="chev">›</span>
+        </button>
+        <button class="nav-item" data-page="transactions">
+          <svg class="nav-svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9"><rect x="3" y="5" width="18" height="14" rx="2"/><path d="M3 10h18M15 14h3"/></svg>
+          <span class="nav-label">আয়-ব্যয় হিসাব</span>
+        </button>
+        <button class="nav-item" data-page="ledger">
+          <svg class="nav-svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9"><path d="M4 5a2 2 0 0 1 2-2h12v18H6a2 2 0 0 1-2-2V5Z"/><path d="M8 7h6M8 11h6M8 15h4"/></svg>
+          <span class="nav-label">হিসাবের খাতা ও লেজার</span><span class="chev">›</span>
+        </button>
+        <button class="nav-item" data-page="invoices">
+          <svg class="nav-svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9"><path d="M6 3h12v18l-3-2-3 2-3-2-3 2V3Z"/><path d="M9 8h6M9 12h6M9 16h4"/></svg>
+          <span class="nav-label">ইনভয়েস ও মানি রিসিট</span>
+        </button>
+        <button class="nav-item" data-page="events">
+          <svg class="nav-svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9"><rect x="3" y="5" width="18" height="16" rx="2"/><path d="M3 10h18M8 3v4M16 3v4"/></svg>
+          <span class="nav-label">ইসলামিক ক্যালেন্ডার ও ইভেন্ট</span>
+        </button>
+        <button class="nav-item" data-page="notices">
+          <svg class="nav-svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9"><path d="m3 11 13-5v12L3 13v-2Z"/><path d="M7 14v5h3v-4"/></svg>
+          <span class="nav-label">নোটিশ ও ঘোষণা</span>
+        </button>
+        <button class="nav-item" data-page="meetings">
+          <svg class="nav-svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9"><circle cx="8" cy="8" r="2.8"/><circle cx="16" cy="8" r="2.8"/><path d="M3 19c0-2.8 2.2-4.5 5-4.5s5 1.7 5 4.5M13 19c0-2.5 1.8-4.2 4.5-4.2S21 16.5 21 19"/></svg>
+          <span class="nav-label">সভা ও মিটিং ব্যবস্থাপনা</span>
+        </button>
+        <button class="nav-item" data-page="assets">
+          <svg class="nav-svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9"><path d="M14.7 6.3a4 4 0 0 0-5.4 5.4L4 17l3 3 5.3-5.3a4 4 0 0 0 5.4-5.4l-2.5 2.5-2-2 2.5-2.5Z"/></svg>
+          <span class="nav-label">মসজিদের সম্পদ ও রক্ষণাবেক্ষণ</span>
+        </button>
+        <button class="nav-item" data-page="reports">
+          <svg class="nav-svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9"><path d="M4 20h16M7 16v-5M12 16V7M17 16v-8"/></svg>
+          <span class="nav-label">রিপোর্ট ও বিবরণী</span>
+        </button>
+        <button class="nav-item" data-page="committee">
+          <svg class="nav-svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9"><circle cx="12" cy="7" r="3"/><path d="M6 19c0-3 2.7-5 6-5s6 2 6 5"/><path d="M3 15c0-2 1.5-3.2 3.5-3.5M21 15c0-2-1.5-3.2-3.5-3.5"/></svg>
+          <span class="nav-label">কমিটি ও দায়িত্ব বণ্টন</span>
+        </button>
+        <button class="nav-item" data-page="sms">
+          <svg class="nav-svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9"><rect x="3" y="5" width="18" height="14" rx="2"/><path d="m4 7 8 6 8-6"/></svg>
+          <span class="nav-label">SMS ও নোটিফিকেশন</span>
+        </button>
+        <button class="nav-item" data-page="users">
+          <svg class="nav-svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9"><circle cx="10" cy="8" r="3.5"/><path d="M4 19c0-3.2 2.7-5 6-5M15 16l2 2 4-4"/></svg>
+          <span class="nav-label">ব্যবহারকারী ও নিরাপত্তা</span><span class="chev">›</span>
+        </button>
+        <button class="nav-item" data-page="settings">
+          <svg class="nav-svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9"><circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.6 1.6 0 0 0 .3 1.8l.1.1a2 2 0 1 1-2.8 2.8l-.1-.1a1.6 1.6 0 0 0-1.8-.3 1.6 1.6 0 0 0-1 1.5V21a2 2 0 1 1-4 0v-.2a1.6 1.6 0 0 0-1-1.5 1.6 1.6 0 0 0-1.8.3l-.1.1a2 2 0 1 1-2.8-2.8l.1-.1a1.6 1.6 0 0 0 .3-1.8 1.6 1.6 0 0 0-1.5-1H3a2 2 0 1 1 0-4h.2a1.6 1.6 0 0 0 1.5-1 1.6 1.6 0 0 0-.3-1.8l-.1-.1a2 2 0 1 1 2.8-2.8l.1.1a1.6 1.6 0 0 0 1.8.3h.1a1.6 1.6 0 0 0 1-1.5V3a2 2 0 1 1 4 0v.2a1.6 1.6 0 0 0 1 1.5 1.6 1.6 0 0 0 1.8-.3l.1-.1a2 2 0 1 1 2.8 2.8l-.1.1a1.6 1.6 0 0 0-.3 1.8v.1a1.6 1.6 0 0 0 1.5 1H21a2 2 0 1 1 0 4h-.2a1.6 1.6 0 0 0-1.5 1Z"/></svg>
+          <span class="nav-label">সেটিংস</span>
+        </button>
+        <button class="nav-item" data-page="audit">
+          <svg class="nav-svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9"><rect x="4" y="3" width="16" height="18" rx="2"/><path d="M8 8h8M8 12h8M8 16h5"/></svg>
+          <span class="nav-label">অডিট লগ</span>
+        </button>
+      </nav>
+
+      <button class="nav-item logout" id="logoutBtn">
+        <svg class="nav-svg" viewBox="0 0 24 24" fill="none" stroke="#ff7d7d" stroke-width="2"><path d="M9 21H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h4M16 17l5-5-5-5M21 12H9"/></svg>
+        <span class="nav-label">লগ আউট</span>
+      </button>
+    </aside>
+
+    <main class="main">
+      <!-- Top Header -->
+      <header class="topbar">
+        <div class="topbar-left">
+          <button class="menu-toggle" id="menuToggle" type="button" aria-label="মেনু">☰</button>
+          <div class="mosque-header-badge">
+            <div class="mosque-emblem" aria-hidden="true">
+              <svg viewBox="0 0 48 42" width="40" height="36" fill="none">
+                <path d="M24 2v5M16 21c0-5 3.6-9 8-9s8 4 8 9v17H16V21Z" fill="#0d7448"/>
+                <path d="M7 18h4v20H7V18Zm30 0h4v20h-4V18Z" fill="#0d7448"/>
+                <path d="M9 9l2 9H7l2-9Zm30 0l2 9h-4l2-9Z" fill="#d4a73c"/>
+                <path d="M21 38v-8a3 3 0 0 1 6 0v8h-6Z" fill="#f7d774"/>
+              </svg>
+            </div>
+            <div>
+              <div class="mosque-title-row">
+                <strong id="hdrMosqueName">ইসলামিয়া জামে মসজিদ</strong>
+                <button class="edit-name-btn" id="openMosqueNameModal" type="button" title="মসজিদের নাম পরিবর্তন করুন" aria-label="মসজিদের নাম পরিবর্তন করুন">
+                  <svg viewBox="0 0 24 24" width="14" height="14" fill="none" stroke="currentColor" stroke-width="2"><path d="M12 20h9"/><path d="M16.5 3.5a2.1 2.1 0 0 1 3 3L7 19l-4 1 1-4Z"/></svg>
+                </button>
+              </div>
+              <small id="hdrMosqueMotto">সত্যের পথে, শান্তির বার্তা</small>
+            </div>
+          </div>
+        </div>
+        <div class="topbar-right">
+          <span class="online-pill">
+            <svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2.2"><path d="M5 12.5a10 10 0 0 1 14 0M8.5 16a5 5 0 0 1 7 0"/><circle cx="12" cy="19" r="1.2" fill="currentColor"/></svg>
+            অনলাইন
+          </span>
+          <div class="date-pill">
+            <svg class="hdr-cal-ico" viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="#184e3d" stroke-width="1.9"><rect x="3" y="4" width="18" height="17" rx="2"/><path d="M3 9h18M8 2v4M16 2v4M8 13h2M12 13h2M16 13h2M8 17h2M12 17h2"/></svg>
+            <div>
+              <strong id="hdrGregorianDate">--</strong>
+              <small id="hdrHijriDate">--</small>
+            </div>
+          </div>
+          <div class="user-pill">
+            <div class="avatar" id="hdrAvatar">RA</div>
+            <div>
+              <strong id="hdrUserName">Ruhul Amin</strong>
+              <small id="hdrUserRole">Administrator</small>
+            </div>
+            <span class="user-caret">⌄</span>
+          </div>
+        </div>
+      </header>
+
+      <!-- 1. Dashboard -->
+      <section id="page-dashboard" class="page">
+        <div class="hero-banner">
+          <div class="hero-text">
+            <span>আসসালামু আলাইকুম</span>
+            <p>আপনার মসজিদ ব্যবস্থাপনা ড্যাশবোর্ডে স্বাগতম।</p>
+            <div class="hero-ornament" aria-hidden="true"><span></span><i>❖</i><span></span></div>
+          </div>
+        </div>
+
+        <div class="kpi-grid">
+          <article class="kpi-card kpi-green">
+            <div class="kpi-icon-plain" aria-hidden="true">
+              <svg viewBox="0 0 24 24" width="40" height="40" fill="none" stroke="#0d874b" stroke-width="1.8"><circle cx="9" cy="8" r="3"/><path d="M2.5 19c0-2.8 2.9-4.5 6.5-4.5s6.5 1.7 6.5 4.5"/><circle cx="17" cy="9" r="2.3"/><path d="M16.5 14.5c2.4.3 4.5 1.7 4.5 4.5"/></svg>
+            </div>
+            <div class="kpi-body">
+              <b id="kpiMembers">০</b>
+              <span>মোট সদস্য</span>
+              <button class="link-btn" data-go="members">বিস্তারিত দেখুন →</button>
+            </div>
+          </article>
+          <article class="kpi-card kpi-blue">
+            <div class="kpi-icon-plain" aria-hidden="true">
+              <svg viewBox="0 0 24 24" width="40" height="40" fill="none" stroke="#1565c0" stroke-width="1.8"><path d="M4 7a2 2 0 0 1 2-2h12v4H6a2 2 0 0 1-2-2Zm0 0v10a2 2 0 0 0 2 2h13v-8H6a2 2 0 0 1-2-2"/><circle cx="16.5" cy="14" r="1.2" fill="#1565c0"/></svg>
+            </div>
+            <div class="kpi-body">
+              <b id="kpiBalance">৳০</b>
+              <span>মোট তহবিল</span>
+              <button class="link-btn" data-go="ledger">বিস্তারিত দেখুন →</button>
+            </div>
+          </article>
+          <article class="kpi-card kpi-orange">
+            <div class="kpi-icon-plain" aria-hidden="true">
+              <svg viewBox="0 0 24 24" width="40" height="40" fill="none" stroke="#d97706" stroke-width="1.8"><circle cx="13" cy="7.5" r="3.5"/><path d="M13 6v3M3 16l4.5-2h5l3 2M3 16v4h10.5l5-3"/></svg>
+            </div>
+            <div class="kpi-body">
+              <b id="kpiDonation">৳০</b>
+              <span>মোট অনুদান</span>
+              <button class="link-btn" data-go="donations">বিস্তারিত দেখুন →</button>
+            </div>
+          </article>
+          <article class="kpi-card kpi-purple">
+            <div class="kpi-icon-plain" aria-hidden="true">
+              <svg viewBox="0 0 24 24" width="40" height="40" fill="none" stroke="#7c3aed" stroke-width="1.8"><path d="M6 3h9l4 4v14H6V3Z"/><path d="M14 3v5h5M9 12h6M9 16h6"/></svg>
+            </div>
+            <div class="kpi-body">
+              <b id="kpiExpenses">০</b>
+              <span>মোট খরচ এন্ট্রি</span>
+              <button class="link-btn" data-go="transactions">বিস্তারিত দেখুন →</button>
+            </div>
+          </article>
+        </div>
+
+        <div class="dash-mid-grid">
+          <!-- Prayer Times Widget -->
+          <section class="card-box">
+            <header class="card-head">
+              <h3>
+                <svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="1.8"><path d="M12 4c-3.3 2.6-5 5.4-5 8v7h10v-7c0-2.6-1.7-5.4-5-8Z"/><path d="M4 11h2v8H4v-8Zm14 0h2v8h-2v-8Z"/></svg>
+                আজকের নামাজের সময়
+              </h3>
+              <span class="head-pill" id="dashPrayerDate">--</span>
+            </header>
+            <div class="prayer-list" id="dashPrayerList"></div>
+          </section>
+
+          <!-- Quick Actions Widget -->
+          <section class="card-box">
+            <header class="card-head">
+              <h3>
+                <svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="12" r="9"/><path d="M12 8v8M8 12h8"/></svg>
+                দ্রুত কার্যক্রম
+              </h3>
+            </header>
+            <div class="quick-grid">
+              <button class="quick-tile qt-green" data-go="donations">
+                <span class="qt-ico">
+                  <svg viewBox="0 0 24 24" width="32" height="32" fill="none" stroke="#0d874b" stroke-width="1.9"><circle cx="13" cy="7" r="3.5"/><path d="M3 16l4.5-2h5l3 2M3 16v4h10.5l5-3"/></svg>
+                </span>
+                <strong>অনুদান গ্রহণ</strong>
+                <small>(দানের ইনভয়েস)</small>
+              </button>
+              <button class="quick-tile qt-blue" data-go="transactions">
+                <span class="qt-ico">
+                  <svg viewBox="0 0 24 24" width="32" height="32" fill="none" stroke="#1565c0" stroke-width="1.9"><rect x="3" y="5" width="18" height="14" rx="2"/><path d="M3 10h18M15 14h3"/></svg>
+                </span>
+                <strong>খরচ এন্ট্রি</strong>
+                <small>(ইনভয়েস)</small>
+              </button>
+              <button class="quick-tile qt-purple" data-go="members">
+                <span class="qt-ico">
+                  <svg viewBox="0 0 24 24" width="32" height="32" fill="none" stroke="#7c3aed" stroke-width="1.9"><circle cx="9" cy="8" r="3"/><path d="M3 19c0-2.8 2.7-4.5 6-4.5s6 1.7 6 4.5"/><circle cx="17" cy="9" r="2.2"/><path d="M16.5 14.8c2.4.3 4.5 1.8 4.5 4.2"/></svg>
+                </span>
+                <strong>সদস্য যোগ</strong>
+                <small>(নিবন্ধন)</small>
+              </button>
+              <button class="quick-tile qt-orange" data-go="notices">
+                <span class="qt-ico">
+                  <svg viewBox="0 0 24 24" width="32" height="32" fill="none" stroke="#d97706" stroke-width="1.9"><path d="m3 11 13-5v12L3 13v-2Z"/><path d="M7 14v5h3v-4"/></svg>
+                </span>
+                <strong>নোটিশ প্রকাশ</strong>
+                <small>(ঘোষণা)</small>
+              </button>
+            </div>
+          </section>
+
+          <!-- Latest Invoice Widget -->
+          <section class="card-box">
+            <header class="card-head">
+              <h3>
+                <svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="1.9"><path d="M6 3h12v18l-3-2-3 2-3-2-3 2V3Z"/><path d="M9 8h6M9 12h6"/></svg>
+                সাম্প্রতিক ইনভয়েস
+              </h3>
+              <button class="head-pill-btn blue-pill-btn" data-go="invoices">সকল দেখুন →</button>
+            </header>
+            <div class="latest-inv-box" id="dashLatestInvoice">
+              <p class="muted">এখনো কোনো ইনভয়েস তৈরি হয়নি।</p>
+            </div>
+          </section>
+        </div>
+
+        <div class="dash-bot-grid">
+          <section class="card-box">
+            <header class="card-head">
+              <h3>
+                <svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="1.9"><circle cx="9" cy="8" r="3"/><path d="M3 19c0-2.8 2.7-4.5 6-4.5s6 1.7 6 4.5"/><path d="M16 11h5M16 15h4"/></svg>
+                সাম্প্রতিক কার্যক্রম
+              </h3>
+              <button class="head-pill-btn" data-go="audit">সকল দেখুন →</button>
+            </header>
+            <div class="activity-list" id="dashActivities">
+              <p class="muted">তথ্য লোড হচ্ছে...</p>
+            </div>
+          </section>
+
+          <section class="quote-banner">
+            <div class="quote-stars" aria-hidden="true">✦ ✧ 🌙</div>
+            <div class="quote-mark">“</div>
+            <p>মসজিদ কেবল ইবাদতের স্থান নয়,<br>এটি সমাজের শান্তি, ঐক্য ও কল্যাণের কেন্দ্র।</p>
+            <div class="quote-ornament" aria-hidden="true"><span></span><i>✧</i><span></span></div>
+            <svg class="quote-skyline" viewBox="0 0 400 70" preserveAspectRatio="none" aria-hidden="true">
+              <path d="M0 70V54h18V40l4-10 4 10v14h14c0-10 7-17 16-17s16 7 16 17h18V36l3-8 3 8v18h28c0-13 10-24 24-24s24 11 24 24h24V38l4-10 4 10v16h26c0-11 9-19 20-19s20 8 20 19h22V42l3-8 3 8v12h24c0-9 7-16 16-16s16 7 16 16h20V38l4-9 4 9v16h12v16H0Z" fill="#071a30" opacity="0.72"/>
+            </svg>
+          </section>
+        </div>
+      </section>
+
+      <!-- 2. Mosque Profile -->
+      <section id="page-profile" class="page hidden">
+        <div class="panel">
+          <div class="panel-head"><h2>মসজিদের তথ্য ও প্রোফাইল</h2></div>
+          <form id="profileForm" class="form-grid">
+            <label>মসজিদের নাম<input name="mosque_name" required></label>
+            <label>স্লোগান / মটো<input name="mosque_motto"></label>
+            <label>ঠিকানা<input name="mosque_address"></label>
+            <label>মোবাইল / ফোন<input name="mosque_phone"></label>
+            <label>ইমেইল<input name="mosque_email" type="email"></label>
+            <label>প্রতিষ্ঠা সাল<input name="mosque_est_year"></label>
+            <label>নিবন্ধন নম্বর<input name="mosque_reg_no"></label>
+            <label>মুসল্লি ধারণক্ষমতা<input name="mosque_capacity"></label>
+            <div class="full"><button class="primary" type="submit">প্রোফাইল সংরক্ষণ করুন</button></div>
+          </form>
+        </div>
+      </section>
+
+      <!-- 3. Members -->
+      <section id="page-members" class="page hidden">
+        <div class="two-col">
+          <div class="panel">
+            <h2>নতুন মুসল্লি / সদস্য যোগ করুন</h2>
+            <form id="memberForm" class="form-grid">
+              <input type="hidden" name="id">
+              <label>সদস্যের নাম<input name="name" required></label>
+              <label>মোবাইল নম্বর<input name="phone" required placeholder="01XXXXXXXXX"></label>
+              <label>গ্রুপ / ধরন
+                <select name="group">
+                  <option>সাধারণ সদস্য</option>
+                  <option>মাসিক চাঁদাদাতা</option>
+                  <option>আজীবন সদস্য</option>
+                  <option>মুসল্লি</option>
+                </select>
+              </label>
+              <label>মাসিক চাঁদা (৳)<input name="monthly_fee" type="number" min="0" value="500"></label>
+              <label>ঠিকানা<input name="address"></label>
+              <label>অবস্থা
+                <select name="status">
+                  <option>সক্রিয়</option>
+                  <option>নিষ্ক্রিয়</option>
+                </select>
+              </label>
+              <label class="full">মন্তব্য<input name="notes"></label>
+              <div class="full btn-row">
+                <button class="primary" type="submit">সদস্য সংরক্ষণ</button>
+                <button class="ghost hidden" type="button" id="memberCancelEdit">বাতিল</button>
+              </div>
+            </form>
+          </div>
+
+          <div class="panel">
+            <h2>সদস্যের চাঁদার রসিদ (ইনভয়েস সহ)</h2>
+            <form id="memberFeeForm" class="form-grid">
+              <label class="full">সদস্য নির্বাচন করুন
+                <select name="member_id" id="feeMemberSelect" required></select>
+              </label>
+              <label>মাস / বিবরণ<input name="month" required placeholder="যেমন: ডিসেম্বর ২০২৬"></label>
+              <label>মোট চাঁদা (৳)<input name="total_amount" type="number" min="1" step="0.01" required></label>
+              <label>পরিশোধিত (৳)<input name="paid_amount" type="number" min="0" step="0.01" placeholder="খালি রাখলে সম্পূর্ণ"></label>
+              <label>পেমেন্ট মাধ্যম
+                <select name="payment_method">
+                  <option>নগদ</option><option>বিকাশ</option><option>নগদ অ্যাপ</option><option>ব্যাংক</option>
+                </select>
+              </label>
+              <label class="full">মন্তব্য<input name="note"></label>
+              <div class="full"><button class="primary" type="submit">চাঁদা গ্রহণ ও রসিদ তৈরি</button></div>
+            </form>
+          </div>
+        </div>
+
+        <div class="panel">
+          <div class="panel-head">
+            <h2>সদস্য ও মুসল্লি তালিকা</h2>
+            <input class="search-inp" id="memberSearch" placeholder="নাম, মোবাইল বা কোড খুঁজুন...">
+          </div>
+          <div class="table-wrap">
+            <table>
+              <thead>
+                <tr><th>কোড</th><th>নাম</th><th>মোবাইল</th><th>গ্রুপ</th><th>মাসিক চাঁদা</th><th>অবস্থা</th><th>কার্যক্রম</th></tr>
+              </thead>
+              <tbody id="memberRows"></tbody>
+            </table>
+          </div>
+        </div>
+      </section>
+
+      <!-- 4. Staff (Imam & Muezzin) -->
+      <section id="page-staff" class="page hidden">
+        <div class="two-col">
+          <div class="panel">
+            <h2>ইমাম, মুয়াজ্জিন ও কর্মচারী নিবন্ধন</h2>
+            <form id="staffForm" class="form-grid">
+              <input type="hidden" name="id">
+              <label>নাম<input name="name" required></label>
+              <label>পদবি
+                <select name="designation">
+                  <option>খতিব</option>
+                  <option>ইমাম</option>
+                  <option>মুয়াজ্জিন</option>
+                  <option>খাদেম</option>
+                  <option>নিরাপত্তা প্রহরী</option>
+                  <option>হিসাবরক্ষক</option>
+                </select>
+              </label>
+              <label>মোবাইল<input name="phone" required></label>
+              <label>মাসিক বেতন (৳)<input name="salary" type="number" min="0" required></label>
+              <label>যোগদানের তারিখ<input name="join_date" type="date"></label>
+              <label>অবস্থা
+                <select name="status"><option>কর্মরত</option><option>ছুটিতে</option><option>অব্যাহতি</option></select>
+              </label>
+              <label class="full">ঠিকানা<input name="address"></label>
+              <div class="full btn-row">
+                <button class="primary" type="submit">সংরক্ষণ করুন</button>
+                <button class="ghost hidden" type="button" id="staffCancelEdit">বাতিল</button>
+              </div>
+            </form>
+          </div>
+
+          <div class="panel">
+            <h2>ইমাম ও কর্মচারীদের বেতন রসিদ তৈরি</h2>
+            <form id="salaryForm" class="form-grid">
+              <label class="full">কর্মচারী নির্বাচন করুন
+                <select name="staff_id" id="salaryStaffSelect" required></select>
+              </label>
+              <label>বেতনের মাস<input name="month" required placeholder="যেমন: ডিসেম্বর ২০২৬"></label>
+              <label>মোট বেতন (৳)<input name="total_amount" type="number" min="1" step="0.01" required></label>
+              <label>প্রদানকৃত টাকা (৳)<input name="paid_amount" type="number" min="0" step="0.01" placeholder="খালি রাখলে সম্পূর্ণ"></label>
+              <label>মাধ্যম
+                <select name="payment_method"><option>নগদ</option><option>ব্যাংক</option><option>বিকাশ</option></select>
+              </label>
+              <label class="full">নোট<input name="note"></label>
+              <div class="full"><button class="primary" type="submit">বেতন পরিশোধ ও রসিদ তৈরি</button></div>
+            </form>
+          </div>
+        </div>
+
+        <div class="panel">
+          <h2>ইমাম, মুয়াজ্জিন ও কর্মচারী তালিকা</h2>
+          <div class="table-wrap">
+            <table>
+              <thead><tr><th>নাম</th><th>পদবি</th><th>মোবাইল</th><th>মাসিক বেতন</th><th>যোগদান</th><th>অবস্থা</th><th>কার্যক্রম</th></tr></thead>
+              <tbody id="staffRows"></tbody>
+            </table>
+          </div>
+        </div>
+      </section>
+
+      <!-- 5. Prayer Times -->
+      <section id="page-prayers" class="page hidden">
+        <div class="panel">
+          <h2>নামাজের সময়সূচি নির্ধারণ</h2>
+          <p class="muted">এখানে সময় পরিবর্তন করলে ড্যাশবোর্ডের লাইভ নামাজের কাউন্টডাউন স্বয়ংক্রিয়ভাবে আপডেট হবে।</p>
+          <form id="prayerForm" class="form-grid">
+            <label>ফজর (HH:MM)<input name="prayer_fajr" type="time" required></label>
+            <label>যোহর (HH:MM)<input name="prayer_dhuhr" type="time" required></label>
+            <label>আসর (HH:MM)<input name="prayer_asr" type="time" required></label>
+            <label>মাগরিব (HH:MM)<input name="prayer_maghrib" type="time" required></label>
+            <label>এশা (HH:MM)<input name="prayer_isha" type="time" required></label>
+            <label>জুমা (HH:MM)<input name="prayer_jummah" type="time" required></label>
+            <div class="full"><button class="primary" type="submit">সময়সূচি সংরক্ষণ</button></div>
+          </form>
+        </div>
+      </section>
+
+      <!-- 6. Donations -->
+      <section id="page-donations" class="page hidden">
+        <div class="panel">
+          <h2>দান ও অনুদান গ্রহণ (স্বয়ংক্রিয় ইনভয়েস তৈরি হবে)</h2>
+          <form id="donationForm" class="form-grid">
+            <label>দাতার নাম<input name="person" required placeholder="যেমন: মোঃ আব্দুল করিম"></label>
+            <label>মোবাইল নম্বর<input name="phone" placeholder="01XXXXXXXXX"></label>
+            <label>অনুদানের খাত
+              <select name="category">
+                <option>সাধারণ অনুদান</option>
+                <option>মসজিদ নির্মাণ ফান্ড</option>
+                <option>জাকাত</option>
+                <option>সদকা</option>
+                <option>ফিতরা</option>
+                <option>এতিম ও মাদরাসা সহায়তা</option>
+                <option>ইফতার ফান্ড</option>
+              </select>
+            </label>
+            <label>তারিখ<input name="date" type="date"></label>
+            <label>মোট প্রতিশ্রুত / প্রদেয় (৳)<input name="amount" type="number" min="1" step="0.01" required></label>
+            <label>নগদ প্রাপ্ত (৳)<input name="paid_amount" type="number" min="0" step="0.01" placeholder="খালি রাখলে সম্পূর্ণ Paid"></label>
+            <label>পেমেন্ট স্ট্যাটাস
+              <select name="status">
+                <option value="Paid">Paid (পরিশোধিত)</option>
+                <option value="Partial">Partial (আংশিক)</option>
+                <option value="Unpaid">Unpaid (বকেয়া/প্রতিশ্রুত)</option>
+              </select>
+            </label>
+            <label>পেমেন্ট মাধ্যম
+              <select name="payment_method"><option>নগদ</option><option>বিকাশ</option><option>নগদ অ্যাপ</option><option>ব্যাংক</option></select>
+            </label>
+            <label class="full">বিবরণ / দোয়ার আবেদন<input name="note"></label>
+            <div class="full"><button class="primary" type="submit">অনুদান সংরক্ষণ ও ইনভয়েস তৈরি</button></div>
+          </form>
+        </div>
+
+        <div class="panel">
+          <h2>সাম্প্রতিক অনুদান তালিকা</h2>
+          <div class="table-wrap">
+            <table>
+              <thead><tr><th>তারিখ</th><th>ইনভয়েস নং</th><th>দাতা</th><th>খাত</th><th>পরিমাণ</th><th>মাধ্যম</th><th>রসিদ</th></tr></thead>
+              <tbody id="donationRows"></tbody>
+            </table>
+          </div>
+        </div>
+      </section>
+
+      <!-- 7. Income & Expense -->
+      <section id="page-transactions" class="page hidden">
+        <div class="panel">
+          <h2>আয় / ব্যয় এন্ট্রি (প্রতিটি লেনদেনে ইনভয়েস তৈরি হবে)</h2>
+          <form id="transactionForm" class="form-grid">
+            <label>লেনদেনের ধরন
+              <select name="type">
+                <option value="আয়">আয়</option>
+                <option value="ব্যয়">ব্যয়</option>
+              </select>
+            </label>
+            <label>খাত<input name="category" required placeholder="যেমন: দানবাক্স / বিদ্যুৎ বিল / মেরামত"></label>
+            <label>ব্যক্তি / প্রতিষ্ঠান<input name="person" placeholder="দাতা বা প্রাপকের নাম"></label>
+            <label>মোবাইল<input name="phone"></label>
+            <label>তারিখ<input name="date" type="date"></label>
+            <label>মাধ্যম
+              <select name="payment_method"><option>নগদ</option><option>ব্যাংক</option><option>বিকাশ</option><option>নগদ অ্যাপ</option></select>
+            </label>
+            <label>মোট পরিমাণ (৳)<input name="amount" type="number" min="1" step="0.01" required></label>
+            <label>পরিশোধিত (৳)<input name="paid_amount" type="number" min="0" step="0.01" placeholder="খালি রাখলে সম্পূর্ণ"></label>
+            <label>স্ট্যাটাস
+              <select name="status">
+                <option value="Paid">Paid</option>
+                <option value="Partial">Partial</option>
+                <option value="Unpaid">Unpaid</option>
+              </select>
+            </label>
+            <label class="full">বিস্তারিত বিবরণ<input name="note"></label>
+            <div class="full"><button class="primary" type="submit">লেনদেন সংরক্ষণ ও ইনভয়েস তৈরি</button></div>
+          </form>
+        </div>
+
+        <div class="panel">
+          <h2>আয়-ব্যয় তালিকা</h2>
+          <div class="table-wrap">
+            <table>
+              <thead><tr><th>তারিখ</th><th>ধরন</th><th>উপ-ধরন</th><th>খাত</th><th>ব্যক্তি</th><th>পরিমাণ</th><th>ইনভয়েস</th><th>প্রিন্ট</th></tr></thead>
+              <tbody id="transactionRows"></tbody>
+            </table>
+          </div>
+        </div>
+      </section>
+
+      <!-- 8. Ledger -->
+      <section id="page-ledger" class="page hidden">
+        <div class="panel">
+          <div class="panel-head">
+            <h2>হিসাবের খাতা ও লেজার (জমা, খরচ ও চলমান স্থিতি)</h2>
+            <div class="btn-row">
+              <button class="ghost" type="button" id="ledgerExportCsv">CSV ডাউনলোড</button>
+              <button class="primary" type="button" onclick="window.print()">লেজার প্রিন্ট</button>
+            </div>
+          </div>
+          <div class="filter-bar">
+            <select id="ledgerTypeFilter">
+              <option value="">সব ধরন</option>
+              <option value="আয়">শুধু আয়</option>
+              <option value="ব্যয়">শুধু ব্যয়</option>
+            </select>
+            <input id="ledgerFrom" type="date">
+            <input id="ledgerTo" type="date">
+            <input id="ledgerSearch" placeholder="খাত, ব্যক্তি বা ইনভয়েস নং...">
+          </div>
+          <div class="ledger-summary" id="ledgerSummary"></div>
+          <div class="table-wrap">
+            <table>
+              <thead><tr><th>তারিখ</th><th>ইনভয়েস নং</th><th>বিবরণ / খাত</th><th>ব্যক্তি</th><th>জমা (আয়)</th><th>খরচ (ব্যয়)</th><th>চলমান স্থিতি</th></tr></thead>
+              <tbody id="ledgerRows"></tbody>
+            </table>
+          </div>
+        </div>
+      </section>
+
+      <!-- 9. Invoices -->
+      <section id="page-invoices" class="page hidden">
+        <div class="panel">
+          <div class="panel-head">
+            <h2>ইনভয়েস ও মানি রিসিট ব্যবস্থাপনা</h2>
+            <div class="btn-row">
+              <button class="primary" type="button" data-go="donations">＋ অনুদান ইনভয়েস</button>
+              <button class="ghost" type="button" data-go="transactions">＋ আয়/ব্যয় ইনভয়েস</button>
+            </div>
+          </div>
+          <div class="filter-bar">
+            <input id="invSearch" placeholder="ইনভয়েস নং, নাম, মোবাইল বা খাত লিখুন...">
+            <select id="invTypeFilter">
+              <option value="">সব ধরন</option>
+              <option value="অনুদানের ইনভয়েস">অনুদানের ইনভয়েস</option>
+              <option value="আয় ইনভয়েস">আয় ইনভয়েস</option>
+              <option value="ব্যয় ইনভয়েস">ব্যয় ইনভয়েস</option>
+              <option value="সদস্য চাঁদার রসিদ">সদস্য চাঁদার রসিদ</option>
+              <option value="বেতন রসিদ">বেতন রসিদ</option>
+            </select>
+            <select id="invStatusFilter">
+              <option value="">সব স্ট্যাটাস</option>
+              <option value="Paid">Paid</option>
+              <option value="Partial">Partial</option>
+              <option value="Unpaid">Unpaid</option>
+            </select>
+          </div>
+          <div class="table-wrap">
+            <table>
+              <thead>
+                <tr><th>ইনভয়েস নং</th><th>তারিখ</th><th>ধরন</th><th>দাতা / প্রাপক</th><th>মোট</th><th>পরিশোধিত</th><th>বকেয়া</th><th>স্ট্যাটাস</th><th>কার্যক্রম</th></tr>
+              </thead>
+              <tbody id="invoiceRows"></tbody>
+            </table>
+          </div>
+        </div>
+      </section>
+
+      <!-- 10. Islamic Calendar & Events -->
+      <section id="page-events" class="page hidden">
+        <div class="panel">
+          <div class="panel-head"><h2>ইসলামিক ক্যালেন্ডার ও আসন্ন ইভেন্ট</h2><span class="head-pill" id="eventHijriToday">--</span></div>
+          <form id="eventForm" class="form-grid">
+            <input type="hidden" name="id">
+            <label>ইভেন্টের নাম<input name="title" required placeholder="যেমন: পবিত্র শবে বরাত ও দোয়া মাহফিল"></label>
+            <label>ধরন
+              <select name="event_type"><option>মিলাদ ও দোয়া</option><option>তাফসির মাহফিল</option><option>ঈদ ও বিশেষ নামাজ</option><option>ইফতার আয়োজন</option><option>অন্যান্য</option></select>
+            </label>
+            <label>ইংরেজি তারিখ<input name="date" type="date" required></label>
+            <label>সময়<input name="time" type="time"></label>
+            <label>হিজরি তারিখ<input name="hijri_date" placeholder="যেমন: ১৫ শাবান ১৪৪৮"></label>
+            <label>স্থান<input name="venue" value="মসজিদ মূল প্রাঙ্গণ"></label>
+            <label>আয়োজক / বক্তা<input name="organizer"></label>
+            <label>অবস্থা<select name="status"><option>আসন্ন</option><option>চলমান</option><option>সম্পন্ন</option></select></label>
+            <label class="full">বিবরণ<textarea name="description" rows="2"></textarea></label>
+            <div class="full"><button class="primary" type="submit">ইভেন্ট সংরক্ষণ</button></div>
+          </form>
+        </div>
+        <div class="panel">
+          <h2>ইভেন্ট তালিকা</h2>
+          <div class="table-wrap">
+            <table>
+              <thead><tr><th>তারিখ</th><th>হিজরি</th><th>শিরোনাম</th><th>ধরন</th><th>স্থান</th><th>অবস্থা</th><th>কার্যক্রম</th></tr></thead>
+              <tbody id="eventRows"></tbody>
+            </table>
+          </div>
+        </div>
+      </section>
+
+      <!-- 11. Notices -->
+      <section id="page-notices" class="page hidden">
+        <div class="panel">
+          <h2>নোটিশ ও ঘোষণা প্রকাশ</h2>
+          <form id="noticeForm" class="form-grid">
+            <input type="hidden" name="id">
+            <label>নোটিশের শিরোনাম<input name="title" required></label>
+            <label>বিভাগ<select name="category"><option>সাধারণ ঘোষণা</option><option>জরুরি নোটিশ</option><option>রমজান ও ঈদ</option><option>আর্থিক বিজ্ঞপ্তি</option></select></label>
+            <label>গুরুত্ব<select name="priority"><option>সাধারণ</option><option>জরুরি</option></select></label>
+            <label>তারিখ<input name="date" type="date"></label>
+            <label class="full">বিস্তারিত নোটিশ<textarea name="content" rows="3" required></textarea></label>
+            <div class="full"><button class="primary" type="submit">নোটিশ প্রকাশ করুন</button></div>
+          </form>
+        </div>
+        <div class="panel">
+          <h2>প্রকাশিত নোটিশ বোর্ড</h2>
+          <div id="noticeList" class="cards-stack"></div>
+        </div>
+      </section>
+
+      <!-- 12. Meetings -->
+      <section id="page-meetings" class="page hidden">
+        <div class="panel">
+          <h2>সভা ও মিটিং ব্যবস্থাপনা</h2>
+          <form id="meetingForm" class="form-grid">
+            <input type="hidden" name="id">
+            <label>সভার বিষয়<input name="title" required placeholder="যেমন: মাসিক কার্যকরী কমিটির সভা"></label>
+            <label>তারিখ<input name="date" type="date" required></label>
+            <label>সময়<input name="time" type="time"></label>
+            <label>স্থান<input name="location" value="মসজিদ অফিস কক্ষ"></label>
+            <label class="full">উপস্থিত সদস্যবৃন্দ<input name="attendees" placeholder="সদস্যদের নাম..."></label>
+            <label class="full">আলোচ্যসূচি (Agenda)<textarea name="agenda" rows="2"></textarea></label>
+            <label class="full">গৃহীত সিদ্ধান্তসমূহ (Minutes)<textarea name="decisions" rows="3"></textarea></label>
+            <label>অবস্থা<select name="status"><option>নির্ধারিত</option><option>সম্পন্ন</option><option>স্থগিত</option></select></label>
+            <div class="full"><button class="primary" type="submit">মিটিং সংরক্ষণ</button></div>
+          </form>
+        </div>
+        <div class="panel">
+          <h2>মিটিং তালিকা ও কার্যবিবরণী</h2>
+          <div class="table-wrap">
+            <table>
+              <thead><tr><th>তারিখ</th><th>বিষয়</th><th>স্থান</th><th>সিদ্ধান্ত</th><th>অবস্থা</th><th>কার্যক্রম</th></tr></thead>
+              <tbody id="meetingRows"></tbody>
+            </table>
+          </div>
+        </div>
+      </section>
+
+      <!-- 13. Assets & Maintenance -->
+      <section id="page-assets" class="page hidden">
+        <div class="panel">
+          <h2>মসজিদের সম্পদ নিবন্ধন</h2>
+          <form id="assetForm" class="form-grid">
+            <input type="hidden" name="id">
+            <label>সম্পদের নাম<input name="name" required placeholder="যেমন: জেনারেটর / এসি / সাউন্ড সিস্টেম"></label>
+            <label>বিভাগ<select name="category"><option>ইলেকট্রনিক্স</option><option>আসবাবপত্র</option><option>জমি ও ভবন</option><option>বই ও কিতাব</option><option>অন্যান্য</option></select></label>
+            <label>পরিমাণ<input name="quantity" type="number" min="1" value="1"></label>
+            <label>একক মূল্য (৳)<input name="unit_value" type="number" min="0" value="0"></label>
+            <label>ক্রয় তারিখ<input name="purchase_date" type="date"></label>
+            <label>অবস্থা<select name="condition"><option>ভালো</option><option>মেরামত প্রয়োজন</option><option>নষ্ট</option></select></label>
+            <label class="full">নোট<input name="notes"></label>
+            <div class="full"><button class="primary" type="submit">সম্পদ সংরক্ষণ</button></div>
+          </form>
+        </div>
+        <div class="panel">
+          <h2>সম্পদ ও রক্ষণাবেক্ষণ তালিকা</h2>
+          <div class="table-wrap">
+            <table>
+              <thead><tr><th>কোড</th><th>নাম</th><th>বিভাগ</th><th>পরিমাণ</th><th>মোট মূল্য</th><th>অবস্থা</th><th>সর্বশেষ রক্ষণাবেক্ষণ</th><th>কার্যক্রম</th></tr></thead>
+              <tbody id="assetRows"></tbody>
+            </table>
+          </div>
+        </div>
+      </section>
+
+      <!-- 14. Reports -->
+      <section id="page-reports" class="page hidden">
+        <div class="panel">
+          <div class="panel-head">
+            <h2>রিপোর্ট ও আর্থিক বিবরণী</h2>
+            <div class="btn-row">
+              <button class="ghost" type="button" onclick="window.open('https://sheets.google.com','_blank')">Google Sheets খুলুন</button>
+              <button class="primary" type="button" onclick="window.print()">রিপোর্ট প্রিন্ট / PDF</button>
+            </div>
+          </div>
+          <div id="reportSummaryGrid" class="kpi-grid"></div>
+          <div class="two-col">
+            <div>
+              <h3>খাতভিত্তিক আয়</h3>
+              <div class="table-wrap"><table><thead><tr><th>খাত</th><th>পরিমাণ</th></tr></thead><tbody id="reportIncomeRows"></tbody></table></div>
+            </div>
+            <div>
+              <h3>খাতভিত্তিক ব্যয়</h3>
+              <div class="table-wrap"><table><thead><tr><th>খাত</th><th>পরিমাণ</th></tr></thead><tbody id="reportExpenseRows"></tbody></table></div>
+            </div>
+          </div>
+          <div style="margin-top:20px">
+            <h3>মাসভিত্তিক আয়-ব্যয়</h3>
+            <div class="table-wrap"><table><thead><tr><th>মাস</th><th>মোট আয়</th><th>মোট ব্যয়</th><th>নিট উদ্বৃত্ত</th></tr></thead><tbody id="reportMonthlyRows"></tbody></table></div>
+          </div>
+        </div>
+      </section>
+
+      <!-- 15. Committee -->
+      <section id="page-committee" class="page hidden">
+        <div class="panel">
+          <h2>কমিটি ও দায়িত্ব বণ্টন</h2>
+          <form id="committeeForm" class="form-grid">
+            <input type="hidden" name="id">
+            <label>সদস্যের নাম<input name="name" required></label>
+            <label>পদবি<select name="designation"><option>সভাপতি</option><option>সহ-সভাপতি</option><option>সাধারণ সম্পাদক</option><option>সহ-সাধারণ সম্পাদক</option><option>কোষাধ্যক্ষ</option><option>কার্যকরী সদস্য</option><option>উপদেষ্টা</option></select></label>
+            <label>মোবাইল নম্বর<input name="phone" required></label>
+            <label>দায়িত্বের ক্ষেত্র<input name="responsibility" placeholder="যেমন: আর্থিক তদারকি / নির্মাণ কমিটি"></label>
+            <label>মেয়াদ শুরু<input name="term_start" type="date"></label>
+            <label>মেয়াদ শেষ<input name="term_end" type="date"></label>
+            <label>অবস্থা<select name="status"><option>সক্রিয়</option><option>মেয়াদোত্তীর্ণ</option></select></label>
+            <div class="full"><button class="primary" type="submit">কমিটি সদস্য সংরক্ষণ</button></div>
+          </form>
+        </div>
+        <div class="panel">
+          <h2>কার্যকরী কমিটি তালিকা</h2>
+          <div class="table-wrap">
+            <table>
+              <thead><tr><th>নাম</th><th>পদবি</th><th>দায়িত্ব</th><th>মোবাইল</th><th>মেয়াদ</th><th>অবস্থা</th><th>কার্যক্রম</th></tr></thead>
+              <tbody id="committeeRows"></tbody>
+            </table>
+          </div>
+        </div>
+      </section>
+
+      <!-- 16. SMS & Notifications -->
+      <section id="page-sms" class="page hidden">
+        <div class="panel">
+          <h2>SMS ও নোটিফিকেশন পাঠান</h2>
+          <form id="smsForm" class="form-grid">
+            <label>প্রাপক গ্রুপ
+              <select name="group" id="smsGroupSelect">
+                <option value="সব সদস্য">সব সক্রিয় সদস্য</option>
+                <option value="সাধারণ সদস্য">সাধারণ সদস্য</option>
+                <option value="মাসিক চাঁদাদাতা">মাসিক চাঁদাদাতা</option>
+                <option value="আজীবন সদস্য">আজীবন সদস্য</option>
+                <option value="কমিটি">কমিটি সদস্যবৃন্দ</option>
+                <option value="ইমাম ও স্টাফ">ইমাম ও স্টাফ</option>
+                <option value="কাস্টম নম্বর">কাস্টম নম্বর</option>
+              </select>
+            </label>
+            <label>টেমপ্লেট বাছাই করুন
+              <select id="smsTemplateSelect">
+                <option value="">-- টেমপ্লেট পছন্দ করুন --</option>
+                <option value="আসসালামু আলাইকুম। আগামীকাল জুমায় গুরুত্বপূর্ণ আলোচনা হবে। যথাসময়ে মসজিদে উপস্থিত থাকার অনুরোধ রইল।">জুমার ঘোষণা</option>
+                <option value="আসসালামু আলাইকুম। চলতি মাসের মসজিদ চাঁদা পরিশোধের জন্য বিনীত অনুরোধ করা যাচ্ছে। জাযাকাল্লাহু খাইরান।">মাসিক চাঁদা স্মরণ</option>
+                <option value="আসসালামু আলাইকুম। মসজিদ কমিটির জরুরি সভা অনুষ্ঠিত হবে। অনুগ্রহ করে উপস্থিত থাকুন।">মিটিং নোটিশ</option>
+              </select>
+            </label>
+            <label class="full hidden" id="smsCustomNumbersWrap">কাস্টম মোবাইল নম্বর (কমা দিয়ে লিখুন)
+              <input name="custom_numbers" placeholder="017XXXXXXXX, 018XXXXXXXX">
+            </label>
+            <label class="full">SMS বার্তা
+              <textarea name="message" id="smsMessageBox" rows="4" maxlength="500" required placeholder="আপনার বার্তা লিখুন..."></textarea>
+            </label>
+            <div class="full"><button class="primary" type="submit">SMS পাঠান</button></div>
+          </form>
+          <div id="smsResult" class="muted" style="margin-top:12px"></div>
+        </div>
+
+        <div class="panel">
+          <h2>SMS পাঠানোর ইতিহাস</h2>
+          <div class="table-wrap">
+            <table>
+              <thead><tr><th>সময়</th><th>গ্রুপ</th><th>প্রাপক</th><th>বার্তা</th><th>অবস্থা</th></tr></thead>
+              <tbody id="smsLogRows"></tbody>
+            </table>
+          </div>
+        </div>
+      </section>
+
+      <!-- 17. Users & Security -->
+      <section id="page-users" class="page hidden">
+        <div class="panel">
+          <h2>ব্যবহারকারী ও নিরাপত্তা (Role-based Access)</h2>
+          <form id="userForm" class="form-grid">
+            <label>ইউজারনেম<input name="username" required></label>
+            <label>পূর্ণ নাম<input name="full_name" required></label>
+            <label>ভূমিকা (Role)
+              <select name="role">
+                <option value="Treasurer">Treasurer (কোষাধ্যক্ষ - হিসাব ও ইনভয়েস)</option>
+                <option value="Secretary">Secretary (সম্পাদক - সদস্য ও নোটিশ)</option>
+                <option value="Viewer">Viewer (শুধু দেখার অনুমতি)</option>
+                <option value="Administrator">Administrator (পূর্ণ নিয়ন্ত্রণ)</option>
+              </select>
+            </label>
+            <label>মোবাইল<input name="phone"></label>
+            <label>পাসওয়ার্ড (কমপক্ষে ৪ অক্ষর)<input name="password" type="password" minlength="4" required></label>
+            <div class="full"><button class="primary" type="submit">নতুন ব্যবহারকারী তৈরি করুন</button></div>
+          </form>
+        </div>
+        <div class="panel">
+          <h2>সিস্টেম ব্যবহারকারী তালিকা</h2>
+          <div class="table-wrap">
+            <table>
+              <thead><tr><th>ইউজারনেম</th><th>নাম</th><th>ভূমিকা</th><th>মোবাইল</th><th>অবস্থা</th><th>সর্বশেষ লগইন</th><th>কার্যক্রম</th></tr></thead>
+              <tbody id="userRows"></tbody>
+            </table>
+          </div>
+        </div>
+      </section>
+
+      <!-- 18. Settings -->
+      <section id="page-settings" class="page hidden">
+        <div class="panel">
+          <h2>সিস্টেম ও ইনভয়েস সেটিংস</h2>
+          <form id="settingsForm" class="form-grid">
+            <label>মসজিদের নাম<input name="mosque_name" required placeholder="মসজিদের নাম লিখুন"></label>
+            <label>স্লোগান / মটো<input name="mosque_motto" placeholder="সত্যের পথে, শান্তির বার্তা"></label>
+            <label>ইনভয়েস প্রিফিক্স<input name="invoice_prefix" placeholder="INV"></label>
+            <label>মুদ্রার চিহ্ন<input name="currency_symbol" placeholder="৳"></label>
+            <label>ডিফল্ট প্রিন্ট ফরম্যাট
+              <select name="default_print_format">
+                <option value="A4">A4 পেজ</option>
+                <option value="80mm">80mm থার্মাল প্রিন্টার</option>
+              </select>
+            </label>
+            <label class="full">ইনভয়েস ফুটার বার্তা<input name="invoice_footer"></label>
+            <div class="full btn-row">
+              <button class="primary" type="submit">সেটিংস সংরক্ষণ</button>
+              <button class="ghost" type="button" id="downloadBackupBtn">সম্পূর্ণ ব্যাকআপ (JSON) ডাউনলোড</button>
+            </div>
+          </form>
+        </div>
+      </section>
+
+      <!-- 19. Audit Log -->
+      <section id="page-audit" class="page hidden">
+        <div class="panel">
+          <div class="panel-head">
+            <h2>অডিট লগ (সকল কার্যক্রমের রেকর্ড)</h2>
+            <button class="ghost" type="button" id="refreshAuditBtn">রিফ্রেশ</button>
+          </div>
+          <div class="table-wrap">
+            <table>
+              <thead><tr><th>সময়</th><th>ব্যবহারকারী</th><th>কার্যক্রম</th><th>মডিউল</th><th>বিবরণ</th></tr></thead>
+              <tbody id="auditRows"></tbody>
+            </table>
+          </div>
+        </div>
+      </section>
+    </main>
+  </div>
+
+  <!-- Invoice Preview & Print Modal -->
+  <div class="modal hidden" id="invoiceModal">
+    <div class="modal-card">
+      <div class="modal-toolbar no-print">
+        <div class="btn-row">
+          <button class="primary" type="button" id="printA4Btn">📄 A4 প্রিন্ট / PDF</button>
+          <button class="primary alt" type="button" id="print80Btn">🧾 80mm থার্মাল প্রিন্ট</button>
+          <button class="ghost hidden" type="button" id="modalPayDueBtn">💳 বকেয়া পরিশোধ</button>
+        </div>
+        <button class="ghost" type="button" id="closeInvoiceModal">✕ বন্ধ করুন</button>
+      </div>
+      <div id="printArea" class="invoice-sheet format-a4"></div>
+    </div>
+  </div>
+
+  <!-- Quick Mosque Name Edit Modal -->
+  <div class="modal hidden" id="mosqueNameModal">
+    <div class="modal-card modal-sm">
+      <div class="modal-toolbar">
+        <h3 style="margin:0;color:#0b5c45">🕌 মসজিদের নাম পরিবর্তন</h3>
+        <button class="ghost" type="button" id="closeMosqueNameModal">✕</button>
+      </div>
+      <form id="quickMosqueNameForm" class="form-grid">
+        <label class="full">মসজিদের নাম<input name="mosque_name" required placeholder="যেমন: বায়তুল মামুর জামে মসজিদ"></label>
+        <label class="full">স্লোগান / মটো<input name="mosque_motto" placeholder="সত্যের পথে, শান্তির বার্তা"></label>
+        <div class="full btn-row">
+          <button class="primary" type="submit">নাম সংরক্ষণ করুন</button>
+          <button class="ghost" type="button" id="cancelMosqueNameModal">বাতিল</button>
+        </div>
+      </form>
+    </div>
+  </div>
+
+  <div id="toast" role="status"></div>
+  <script src="/app.js"></script>
+</body>
+</html>
