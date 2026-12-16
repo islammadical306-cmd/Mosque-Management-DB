@@ -116,18 +116,19 @@ app.post("/api/login", asyncRoute(async (req, res) => {
     return res.status(400).json({ error: "ইউজারনেম এবং পাসওয়ার্ড দিন।" });
   }
 
-  const envAdmin = process.env.ADMIN_USERNAME;
-  const envPass = process.env.ADMIN_PASSWORD;
+  const envAdmin = clean(process.env.ADMIN_USERNAME || "admin", 80);
+  const envPass = String(process.env.ADMIN_PASSWORD || "").trim();
+  const inputPass = String(password || "").trim();
   if (
     envAdmin &&
     envPass &&
     !envPass.startsWith("CHANGE_") &&
     username === envAdmin &&
-    password === envPass
+    inputPass === envPass
   ) {
     const user = { username, fullName: "Ruhul Amin", role: "Administrator" };
     const token = createToken(user);
-    await logAudit(username, "লগইন", "ব্যবহারকারী ও নিরাপত্তা", "অ্যাডমিনিস্ট্রেটর লগইন করেছেন");
+    logAudit(username, "লগইন", "ব্যবহারকারী ও নিরাপত্তা", "অ্যাডমিনিস্ট্রেটর লগইন করেছেন");
     return res.json({ token, user });
   }
 
@@ -142,15 +143,18 @@ app.post("/api/login", asyncRoute(async (req, res) => {
         role: found.role || "Viewer"
       };
       const token = createToken(user);
-      await updateRowById("Users", found.id, { last_login: new Date().toISOString() }).catch(() => {});
-      await logAudit(username, "লগইন", "ব্যবহারকারী ও নিরাপত্তা", `${user.role} হিসেবে লগইন`);
+      updateRowById("Users", found.id, { last_login: new Date().toISOString() }).catch(() => {});
+      logAudit(username, "লগইন", "ব্যবহারকারী ও নিরাপত্তা", `${user.role} হিসেবে লগইন`);
       return res.json({ token, user });
     }
   } catch (err) {
     console.error("Sheet user lookup skipped:", err.message);
   }
 
-  return res.status(401).json({ error: "লগইন তথ্য সঠিক নয় অথবা অ্যাডমিন পাসওয়ার্ড সেট করা হয়নি।" });
+  if (!envPass || envPass.startsWith("CHANGE_")) {
+    return res.status(401).json({ error: "সার্ভারে ADMIN_PASSWORD সেট করা হয়নি (Render Environment Variables চেক করুন)।" });
+  }
+  return res.status(401).json({ error: "ইউজারনেম বা পাসওয়ার্ড সঠিক নয়।" });
 }));
 
 app.post("/api/logout", requireLogin, asyncRoute(async (req, res) => {
