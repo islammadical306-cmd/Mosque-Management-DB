@@ -32,6 +32,7 @@ const {
 } = require("./lib/helpers");
 
 const app = express();
+app.set("trust proxy", 1);
 const PORT = Number(process.env.PORT || 3000);
 
 app.use(helmet({ contentSecurityPolicy: false }));
@@ -821,6 +822,8 @@ app.get("/api/backup", requireLogin, requireRole("Administrator"), asyncRoute(as
   res.setHeader("Content-Disposition", `attachment; filename="mosque-backup-${todayStr()}.json"`);
   res.json({ exported_at: new Date().toISOString(), data });
 }));
+
+app.get("/api/health", (req, res) => res.json({ ok: true, time: new Date().toISOString() }));
 
 app.get("*", (req, res) => res.sendFile(path.join(__dirname, "public", "index.html")));
 

@@ -1,0 +1,38 @@
+services:
+  - type: web
+    name: mosque-management-system
+    runtime: node
+    plan: free
+    buildCommand: npm install
+    startCommand: npm start
+    healthCheckPath: /api/health
+    autoDeploy: true
+    envVars:
+      - key: NODE_ENV
+        value: production
+      - key: APP_NAME
+        value: মসজিদ ব্যবস্থাপনা
+      - key: ADMIN_USERNAME
+        value: admin
+      - key: ADMIN_PASSWORD
+        sync: false
+      - key: SESSION_SECRET
+        generateValue: true
+      - key: GOOGLE_SHEET_ID
+        sync: false
+      - key: GOOGLE_SERVICE_ACCOUNT_JSON
+        sync: false
+      - key: SMS_API_URL
+        sync: false
+      - key: SMS_API_KEY
+        sync: false
+      - key: SMS_SENDER_ID
+        sync: false
+      - key: SMS_API_KEY_FIELD
+        value: api_key
+      - key: SMS_SENDER_FIELD
+        value: sender_id
+      - key: SMS_NUMBER_FIELD
+        value: number
+      - key: SMS_MESSAGE_FIELD
+        value: message
