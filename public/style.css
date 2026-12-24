@@ -1,3 +1,28 @@
+@font-face {
+  font-family: "Noto Sans Bengali";
+  font-style: normal;
+  font-weight: 400 800;
+  font-display: swap;
+  src: url("/fonts/noto-sans-bengali-bn.woff2") format("woff2");
+  unicode-range: U+0951-0952, U+0964-0965, U+0980-09FE, U+1CD0, U+1CD2, U+1CD5-1CD6, U+1CD8, U+1CE1, U+1CEA, U+1CED, U+1CF2, U+1CF5-1CF7, U+200C-200D, U+20B9, U+25CC, U+A8F1, U+11DF0-11DF1;
+}
+@font-face {
+  font-family: "Noto Sans Bengali";
+  font-style: normal;
+  font-weight: 400 800;
+  font-display: swap;
+  src: url("/fonts/noto-sans-bengali-latin-ext.woff2") format("woff2");
+  unicode-range: U+0100-02BA, U+02BD-02C5, U+02C7-02CC, U+02CE-02D7, U+02DD-02FF, U+0304, U+0308, U+0329, U+1D00-1DBF, U+1E00-1E9F, U+1EF2-1EFF, U+2020, U+20A0-20AB, U+20AD-20C4, U+2113, U+2C60-2C7F, U+A720-A7FF;
+}
+@font-face {
+  font-family: "Noto Sans Bengali";
+  font-style: normal;
+  font-weight: 400 800;
+  font-display: swap;
+  src: url("/fonts/noto-sans-bengali-latin.woff2") format("woff2");
+  unicode-range: U+0000-00FF, U+0131, U+0152-0153, U+02BB-02BC, U+02C6, U+02DA, U+02DC, U+0304, U+0308, U+0329, U+2000-206F, U+20AC, U+2122, U+2191, U+2193, U+2212, U+2215, U+FEFF, U+FFFD;
+}
+
 :root {
   --emerald-dark: #0a3b30;
   --emerald-mid: #0e5946;
@@ -12,14 +37,24 @@
 }
 
 * { box-sizing: border-box; }
-body {
+html, body {
   margin: 0;
-  font-family: "Noto Sans Bengali", system-ui, -apple-system, "Segoe UI", sans-serif;
+  font-family: "Noto Sans Bengali", "Kalpurush", "SolaimanLipi", "Siyam Rupali", "Nirmala UI", "Vrinda", sans-serif;
   background: var(--bg);
   color: var(--text);
+  font-feature-settings: "liga" 1, "clig" 1, "calt" 1, "kern" 1;
+  font-variant-ligatures: normal;
+  text-rendering: optimizeLegibility;
+  letter-spacing: normal;
 }
 .hidden { display: none !important; }
-button { font: inherit; }
+button, input, select, textarea {
+  font: inherit;
+  font-family: inherit;
+  letter-spacing: normal;
+  font-feature-settings: "liga" 1, "clig" 1, "calt" 1;
+  font-variant-ligatures: normal;
+}
 
 /* Login */
 .login-wrap {
@@ -169,7 +204,7 @@ input:focus, select:focus, textarea:focus {
   position: relative; overflow: hidden; box-shadow: 0 8px 22px rgba(8, 72, 54, 0.18);
 }
 .hero-text { position: relative; z-index: 2; max-width: 560px; }
-.hero-text span { font-size: 34px; font-weight: 800; display: block; letter-spacing: .2px; text-shadow: 0 2px 10px rgba(0,0,0,0.2); }
+.hero-text span { font-size: 34px; font-weight: 800; display: block; letter-spacing: 0; text-shadow: 0 2px 10px rgba(0,0,0,0.2); }
 .hero-text p { margin: 6px 0 10px; color: #e1f6ed; font-size: 15px; }
 .hero-ornament { display: flex; align-items: center; gap: 8px; width: 220px; color: #e7c564; font-size: 11px; }
 .hero-ornament span { flex: 1; height: 1px; background: linear-gradient(90deg, #e7c564, transparent); }
@@ -203,6 +238,29 @@ input:focus, select:focus, textarea:focus {
 .kpi-blue .link-btn { color: #1565c0; }
 .kpi-orange .link-btn { color: #b45309; }
 .kpi-purple .link-btn { color: #6d28d9; }
+
+/* Monthly & Yearly Collection Strip */
+.collection-strip {
+  display: grid; grid-template-columns: repeat(4, minmax(0, 1fr));
+  gap: 14px; margin-bottom: 14px;
+}
+.col-card {
+  background: #fff; border: 1px solid var(--border); border-radius: 14px;
+  padding: 13px 15px; display: grid; gap: 4px;
+  box-shadow: 0 3px 12px rgba(13, 56, 42, 0.04); border-top: 3px solid #0e6f4e;
+}
+.col-card.col-success { border-top-color: #16a34a; background: #f9fefb; }
+.col-card.col-due { border-top-color: #dc2626; background: #fffafa; }
+.col-head { display: flex; justify-content: space-between; align-items: center; gap: 6px; font-size: 12.5px; font-weight: 700; color: #334e45; }
+.col-head small { background: #eef6f2; color: #0f5c41; padding: 2px 8px; border-radius: 999px; font-size: 11px; }
+.col-card.col-due .col-head small { background: #fee2e2; color: #991b1b; }
+.col-card b { font-size: 22px; color: #0f2c23; line-height: 1.2; }
+.col-card.col-success b { color: #15803d; }
+.col-card.col-due b { color: #b91c1c; }
+.col-progress { height: 6px; background: #e2efe8; border-radius: 999px; overflow: hidden; margin: 2px 0; }
+.col-progress span { display: block; height: 100%; background: linear-gradient(90deg, #16a34a, #0d7450); border-radius: 999px; transition: width .3s; }
+@media (max-width: 920px) { .collection-strip { grid-template-columns: repeat(2, 1fr); } }
+@media (max-width: 580px) { .collection-strip { grid-template-columns: 1fr; } }
 
 /* Dashboard Mid & Bottom Grids */
 .dash-mid-grid {
@@ -410,7 +468,7 @@ tr:hover td { background: #fafdfb; }
 .invoice-sheet.format-a4 { width: 100%; max-width: 760px; }
 .invoice-sheet.format-80mm {
   width: 80mm; max-width: 100%; padding: 10px 8px; font-size: 12px;
-  border: 1px dashed #64748b; font-family: "Noto Sans Bengali", monospace, sans-serif;
+  border: 1px dashed #64748b; font-family: "Noto Sans Bengali", "Kalpurush", "Nirmala UI", sans-serif;
 }
 .inv-header { text-align: center; border-bottom: 2px solid #0b5a44; padding-bottom: 12px; margin-bottom: 14px; }
 .format-80mm .inv-header { border-bottom: 1px dashed #333; padding-bottom: 8px; margin-bottom: 8px; }

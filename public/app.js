@@ -6,7 +6,7 @@ let activeInvoice = null;
 let prayerTimer = null;
 
 const $ = (s) => document.querySelector(s);
-const esc = (v) => String(v ?? "").replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
+const esc = (v) => String(v ?? "").normalize("NFC").replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
 const money = (n) => `${appSettings.currency_symbol || "৳"}${Number(n || 0).toLocaleString("en-BD", { maximumFractionDigits: 2 })}`;
 const bnNum = (n) => Number(n || 0).toLocaleString("bn-BD");
 
@@ -211,6 +211,23 @@ async function loadDashboard() {
     $("#kpiBalance").textContent = money(s.balance);
     $("#kpiDonation").textContent = money(s.totalDonation);
     $("#kpiExpenses").textContent = bnNum(s.expenseCount);
+
+    const mExp = Number(s.monthlyExpected) || 0;
+    const mPaid = Number(s.currentMonthIncome) || 0;
+    const mChanda = Number(s.currentMonthChanda) || 0;
+    const pct = mExp > 0 ? Math.min(100, Math.round((mChanda / mExp) * 100)) : (mPaid > 0 ? 100 : 0);
+
+    $("#colMonthLabel").textContent = s.currentMonthLabel || getDefaultMonthLabel();
+    $("#colMonthlyExpected").textContent = money(mExp);
+    $("#colActiveMembersNote").textContent = `সক্রিয় সদস্য: ${bnNum(s.activeMembers || 0)} জন`;
+    $("#colYearlyExpected").textContent = money(s.yearlyExpected || 0);
+    $("#colYearlyCollectedNote").textContent = `চলতি বছরে আদায়: ${money(s.currentYearIncome || 0)}`;
+    $("#colCurrentMonthPaid").textContent = money(mPaid);
+    $("#colMonthPct").textContent = `${bnNum(pct)}%`;
+    $("#colProgressBar").style.width = `${pct}%`;
+    $("#colCurrentMonthChanda").textContent = `চাঁদা বাবদ: ${money(mChanda)}`;
+    $("#colTotalDue").textContent = money(s.totalPendingDue ?? s.totalDue ?? 0);
+    $("#colDueBreakdown").textContent = `ইনভয়েস বকেয়া: ${money(s.totalDue || 0)} | চলতি মাস: ${money(s.currentMonthUnbilledDue || 0)}`;
 
     const invBox = $("#dashLatestInvoice");
     if (data.latestInvoice) {
@@ -1855,6 +1872,11 @@ $("#downloadBackupBtn").onclick = async () => {
     a.click();
     toast("ব্যাকআপ ডাউনলোড শুরু হয়েছে।");
   } catch (err) { toast(err.message, true); }
+};
+
+$("#dashGoDueListBtn").onclick = () => {
+  showPage("members");
+  switchMemberTab("due");
 };
 
 $("#refreshAuditBtn").onclick = loadAuditLogs;

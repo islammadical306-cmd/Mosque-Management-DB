@@ -236,6 +236,32 @@
           </article>
         </div>
 
+        <!-- Monthly & Yearly Collection Summary -->
+        <div class="collection-strip">
+          <article class="col-card">
+            <div class="col-head"><span>📅 মাসিক নির্ধারিত আদায়</span><small id="colMonthLabel">চলতি মাস</small></div>
+            <b id="colMonthlyExpected">৳০</b>
+            <small class="muted" id="colActiveMembersNote">সক্রিয় সদস্য: ০ জন</small>
+          </article>
+          <article class="col-card">
+            <div class="col-head"><span>📆 বাৎসরিক নির্ধারিত আদায়</span><small>১২ মাস</small></div>
+            <b id="colYearlyExpected">৳০</b>
+            <small class="muted" id="colYearlyCollectedNote">চলতি বছরে আদায়: ৳০</small>
+          </article>
+          <article class="col-card col-success">
+            <div class="col-head"><span>✅ বর্তমান মাসে আদায় হয়েছে</span><small id="colMonthPct">০%</small></div>
+            <b id="colCurrentMonthPaid">৳০</b>
+            <div class="col-progress"><span id="colProgressBar" style="width:0%"></span></div>
+            <small class="muted" id="colCurrentMonthChanda">চাঁদা বাবদ: ৳০</small>
+          </article>
+          <article class="col-card col-due">
+            <div class="col-head"><span>⏳ মোট বাকি আছে</span><small>অনাদায়ী</small></div>
+            <b id="colTotalDue">৳০</b>
+            <small class="muted" id="colDueBreakdown">চলতি মাস ও পূর্বের বকেয়া</small>
+            <button class="link-btn" type="button" id="dashGoDueListBtn" style="color:#b91c1c">বাকি লিস্ট দেখুন →</button>
+          </article>
+        </div>
+
         <div class="dash-mid-grid">
           <!-- Prayer Times Widget -->
           <section class="card-box">

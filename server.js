@@ -189,6 +189,46 @@ app.get("/api/dashboard", requireLogin, asyncRoute(async (req, res) => {
     .reduce((s, r) => s + txVal(r), 0);
   const totalDue = invoices.reduce((s, r) => s + (Number(r.due_amount) || 0), 0);
 
+  const nowDate = new Date();
+  const nowMonth = todayStr().slice(0, 7);
+  const nowYear = todayStr().slice(0, 4);
+  const nowBnMonth = nowDate.toLocaleDateString("bn-BD", { month: "long", year: "numeric" });
+  const nowBnMonthLower = nowBnMonth.toLowerCase();
+
+  const activeMembersList = members.filter((m) => m.status !== "নিষ্ক্রিয়");
+  const monthlyExpected = activeMembersList.reduce((s, m) => s + (Number(m.monthly_fee) || 0), 0);
+  const yearlyExpected = monthlyExpected * 12;
+
+  const currentMonthIncome = tx
+    .filter((r) => r.type === "আয়" && String(r.date || r.created_at || "").slice(0, 7) === nowMonth)
+    .reduce((s, r) => s + txVal(r), 0);
+  const currentMonthChanda = tx
+    .filter((r) => r.type === "আয়" && (r.sub_type === "সদস্য চাঁদা" || (r.category || "").includes("চাঁদা")) && String(r.date || r.created_at || "").slice(0, 7) === nowMonth)
+    .reduce((s, r) => s + txVal(r), 0);
+  const currentYearIncome = tx
+    .filter((r) => r.type === "আয়" && String(r.date || r.created_at || "").slice(0, 4) === nowYear)
+    .reduce((s, r) => s + txVal(r), 0);
+
+  const normPhone = (p) => String(p || "").replace(/\D/g, "").slice(-10);
+  let currentMonthUnbilledDue = 0;
+  for (const m of activeMembersList) {
+    const fee = Number(m.monthly_fee) || 0;
+    if (fee <= 0) continue;
+    const mPhone = normPhone(m.phone);
+    const mName = String(m.name || "").trim().toLowerCase();
+    const hasMonthInv = invoices.some((inv) => {
+      if (inv.invoice_type !== "সদস্য চাঁদার রসিদ") return false;
+      const belongs =
+        String(inv.reference_id) === String(m.id) ||
+        (mPhone && normPhone(inv.phone) === mPhone) ||
+        (mName && String(inv.person || "").trim().toLowerCase() === mName);
+      if (!belongs) return false;
+      return `${inv.category} ${inv.note}`.toLowerCase().includes(nowBnMonthLower);
+    });
+    if (!hasMonthInv) currentMonthUnbilledDue += fee;
+  }
+  const totalPendingDue = totalDue + currentMonthUnbilledDue;
+
   const sortedInvoices = [...invoices].sort((a, b) => String(b.created_at).localeCompare(String(a.created_at)));
   const latestInvoice = sortedInvoices[0] || null;
 
@@ -230,6 +270,14 @@ app.get("/api/dashboard", requireLogin, asyncRoute(async (req, res) => {
       totalDonation,
       expenseCount: expenseRows.length,
       totalDue,
+      monthlyExpected,
+      yearlyExpected,
+      currentMonthIncome,
+      currentMonthChanda,
+      currentYearIncome,
+      currentMonthUnbilledDue,
+      totalPendingDue,
+      currentMonthLabel: nowBnMonth,
       invoiceCount: invoices.length,
       upcomingEvents: events.filter((e) => e.status !== "সম্পন্ন").length
     },
