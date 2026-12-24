@@ -983,6 +983,19 @@ function renderMusalliHistory() {
   }).join("") || `<tr><td colspan="9">এখনো কোনো টাকা জমা দানের হিস্টোরি নেই।</td></tr>`;
 }
 
+function getPriorMonthNames(count, skipCurrent = false) {
+  const n = Math.max(0, Math.min(24, Number(count) || 0));
+  if (!n) return [];
+  const now = new Date();
+  const names = [];
+  const startOffset = skipCurrent ? 1 : 0;
+  for (let i = n - 1 + startOffset; i >= startOffset; i--) {
+    const d = new Date(now.getFullYear(), now.getMonth() - i, 1);
+    names.push(d.toLocaleDateString("bn-BD", { month: "long", year: "numeric" }));
+  }
+  return names;
+}
+
 function getDueListData() {
   const monthLabel = ($("#dueMonthInput").value || getDefaultMonthLabel()).trim();
   const mode = $("#dueModeSelect").value || "all";
@@ -996,6 +1009,7 @@ function getDueListData() {
       byPerson.set(key, {
         ...base,
         parts: [],
+        monthNames: [],
         total: memberPaid,
         paid: memberPaid,
         due: 0,
@@ -1010,19 +1024,24 @@ function getDueListData() {
   if (mode === "all" || mode === "previous") {
     for (const m of cacheData.members) {
       const prevDue = Math.max(0, Number(m.previous_due) || 0);
-      const prevMonths = Math.max(0, Number(m.previous_due_months) || 0);
+      const fee = Number(m.monthly_fee) || 0;
+      const prevMonths = Math.max(0, Number(m.previous_due_months) || 0) || (fee > 0 && prevDue > 0 ? Math.max(1, Math.ceil(prevDue / fee)) : 0);
       if (prevDue > 0) {
         const entry = ensureEntry(`mem_${m.id}`, {
           memberId: m.id,
           name: m.name,
           code: m.member_code,
-          phone: m.phone
+          phone: m.phone,
+          monthlyFee: fee
         }, m);
         entry.hasPrevDue = true;
         entry.total += prevDue;
         entry.due += prevDue;
+        const mNames = prevMonths > 0 ? getPriorMonthNames(prevMonths, true) : [];
+        entry.monthNames.push(...mNames);
+        const monthListStr = mNames.length ? mNames.join(", ") : "পূর্বের মাস";
         entry.parts.push(
-          `পূর্বের বকেয়া${prevMonths > 0 ? ` (${bnNum(prevMonths)} মাস: ${money(prevDue)})` : ` (${money(prevDue)})`}`
+          `পূর্বের বকেয়া [${monthListStr}] (${fee > 0 ? `ধার্য: ${money(fee)}/মাস, ` : ""}বাকি: ${money(prevDue)})`
         );
       }
     }
@@ -1048,13 +1067,15 @@ function getDueListData() {
           memberId: m.id,
           name: m.name,
           code: m.member_code,
-          phone: m.phone
+          phone: m.phone,
+          monthlyFee: fee
         }, m);
         entry.hasMonthlyDue = true;
         entry.monthlyDueAmt = dueForMonth;
         entry.total += dueForMonth;
         entry.due += dueForMonth;
-        entry.parts.push(`চলতি মাস: ${monthLabel} (${money(dueForMonth)})`);
+        if (!entry.monthNames.includes(monthLabel)) entry.monthNames.push(monthLabel);
+        entry.parts.push(`চলতি মাস [${monthLabel}] (ধার্য: ${money(fee)}, বাকি: ${money(dueForMonth)})`);
       }
     }
   }
@@ -1075,7 +1096,8 @@ function getDueListData() {
         memberId: matchedMember ? matchedMember.id : "",
         name: matchedMember ? matchedMember.name : inv.person,
         code: matchedMember ? matchedMember.member_code : inv.invoice_no,
-        phone: (matchedMember ? matchedMember.phone : inv.phone) || "-"
+        phone: (matchedMember ? matchedMember.phone : inv.phone) || "-",
+        monthlyFee: matchedMember ? Number(matchedMember.monthly_fee) || 0 : 0
       }, matchedMember);
       const invDue = Number(inv.due_amount) || 0;
       entry.invoiceIds.push(inv.id);
@@ -1086,13 +1108,17 @@ function getDueListData() {
         entry.total += invDue;
       }
       entry.due += invDue;
-      entry.parts.push(`${inv.invoice_no} (${money(invDue)})`);
+      entry.parts.push(`${inv.category || inv.invoice_no} (মোট: ${money(inv.total_amount)}, পরিশোধিত: ${money(inv.paid_amount)}, বাকি: ${money(invDue)})`);
     }
   }
 
   const items = [...byPerson.values()]
     .filter((item) => item.due > 0)
-    .map((item) => ({ ...item, label: item.parts.join(" + ") }));
+    .map((item) => ({
+      ...item,
+      label: item.parts.join(" + "),
+      monthsSummary: item.monthNames.length ? item.monthNames.join(", ") : ""
+    }));
 
   const totalDue = items.reduce((s, i) => s + i.due, 0);
   const totalPaid = items.reduce((s, i) => s + i.paid, 0);
@@ -1281,7 +1307,7 @@ function printDueList() {
   const body = `
     <table class="inv-table">
       <thead>
-        <tr><th>#</th><th>নাম / কোড</th><th>মোবাইল</th><th>বিবরণ / মাস</th><th style="text-align:right">মোট</th><th style="text-align:right">জমা</th><th style="text-align:right">বাকি</th><th>আদায়ের টিক</th></tr>
+        <tr><th>#</th><th>নাম / কোড</th><th>মোবাইল</th><th>বাকির বিবরণ / মাস</th><th style="text-align:right">মোট হিসাব</th><th style="text-align:right">মোট পরিশোধিত</th><th style="text-align:right">বাকি পরিমাণ</th><th>আদায়ের টিক</th></tr>
       </thead>
       <tbody>
         ${data.items.map((item, i) => `
@@ -1931,14 +1957,19 @@ document.querySelectorAll("#page-members [data-mem-tab]").forEach((b) => {
   }
 });
 
+$("#openAddMemberModalBtn").onclick = () => {
+  $("#memberForm").reset();
+  $("#addMemberModal").classList.remove("hidden");
+};
+
 $("#memberForm").addEventListener("submit", async (e) => {
   e.preventDefault();
   const data = Object.fromEntries(new FormData(e.target));
   try {
     await api("/members", { method: "POST", body: JSON.stringify(data) });
     e.target.reset();
+    closeModal("addMemberModal");
     toast("নতুন সদস্য সংরক্ষিত হয়েছে।");
-    switchMemberTab("list");
     loadMembers();
   } catch (err) { toast(err.message, true); }
 });
