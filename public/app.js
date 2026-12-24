@@ -1359,25 +1359,41 @@ function triggerPrint(format) {
   setTimeout(() => document.body.classList.remove("printing-invoice"), 400);
 }
 
-window.payDueInvoice = async (id) => {
+let activePayDueInvoice = null;
+
+function updatePayDueCalc() {
+  if (!activePayDueInvoice) return;
+  const currentDue = Number(activePayDueInvoice.due_amount) || 0;
+  const payAmt = Math.max(0, Math.min(currentDue, Number($("#payDueAmountInput").value || 0)));
+  const remain = Math.max(0, Math.round((currentDue - payAmt) * 100) / 100);
+  const nextStatus = remain <= 0 ? "Paid" : (payAmt > 0 ? "Partial" : activePayDueInvoice.status);
+  $("#payDueAutoCalc").innerHTML = `
+    পরিশোধের পর বাকি থাকবে: <b style="color:${remain > 0 ? "#b91c1c" : "#15803d"}">${money(remain)}</b>
+    | নতুন স্ট্যাটাস: <span class="badge ${esc(nextStatus)}">${esc(nextStatus)}</span>
+  `;
+}
+
+window.payDueInvoice = (id) => {
   const inv = cacheData.invoices.find((i) => String(i.id) === String(id)) || activeInvoice;
   if (!inv) return;
-  const val = prompt(`বকেয়া পরিমাণ: ${inv.due_amount} টাকা।\nকত টাকা পরিশোধ করবেন?`, inv.due_amount);
-  if (val === null) return;
-  try {
-    const updated = await api(`/invoices/${id}/pay`, {
-      method: "POST",
-      body: JSON.stringify({ add_amount: Number(val) })
-    });
-    toast("বকেয়া পরিশোধ সম্পন্ন ও লেজারে যুক্ত হয়েছে।");
-    if (activeInvoice && String(activeInvoice.id) === String(id)) {
-      openInvoiceModal(updated);
-    }
-    loadInvoices();
-    if (!$("#page-members").classList.contains("hidden")) loadMembers();
-  } catch (e) {
-    toast(e.message, true);
-  }
+  activePayDueInvoice = inv;
+
+  $("#payDueForm").reset();
+  $("#payDueInvoiceId").value = inv.id;
+  $("#payDueAmountInput").value = Number(inv.due_amount) || 0;
+  $("#payDueAmountInput").max = Number(inv.due_amount) || 0;
+  $("#payDueMethodInput").value = inv.payment_method || "নগদ";
+  $("#payDueDateInput").value = new Date().toLocaleDateString("en-CA");
+
+  $("#payDueSummaryBox").innerHTML = `
+    <div>ইনভয়েস নং: <span class="inv-no-pill">${esc(inv.invoice_no)}</span></div>
+    <div>নাম / দাতা: <b>${esc(inv.person)}</b></div>
+    <div>বিবরণ: <b>${esc(inv.category)}</b></div>
+    <div>মোট: <b>${money(inv.total_amount)}</b> | পূর্বে জমা: <b style="color:#15803d">${money(inv.paid_amount)}</b> | বকেয়া: <b style="color:#b91c1c">${money(inv.due_amount)}</b></div>
+  `;
+
+  updatePayDueCalc();
+  $("#payDueModal").classList.remove("hidden");
 };
 
 // --- 10, 11, 12, 13, 15 Simple Modules ---
@@ -1937,6 +1953,31 @@ $("#dashGoDueListBtn").onclick = () => {
   showPage("members");
   switchMemberTab("due");
 };
+
+$("#payDueAmountInput").addEventListener("input", updatePayDueCalc);
+$("#payDueForm").addEventListener("submit", async (e) => {
+  e.preventDefault();
+  const data = Object.fromEntries(new FormData(e.target));
+  const id = data.invoice_id;
+  try {
+    const updated = await api(`/invoices/${id}/pay`, {
+      method: "POST",
+      body: JSON.stringify({
+        add_amount: Number(data.add_amount),
+        payment_method: data.payment_method,
+        date: data.date,
+        note: data.note
+      })
+    });
+    closeModal("payDueModal");
+    toast("বকেয়া পরিশোধ সম্পন্ন ও লেজারে যুক্ত হয়েছে!");
+    loadInvoices();
+    if (!$("#page-members").classList.contains("hidden")) await loadMembers();
+    openInvoiceModal(updated);
+  } catch (err) {
+    toast(err.message, true);
+  }
+});
 
 $("#refreshAuditBtn").onclick = loadAuditLogs;
 $("#printA4Btn").onclick = () => triggerPrint("A4");
