@@ -382,21 +382,24 @@ app.post("/api/members", requireLogin, requireRole("Administrator", "Secretary",
 
   const existing = await readTab("Members");
   const code = clean(req.body.member_code, 30) || `MEM-${String(existing.length + 1).padStart(4, "0")}`;
+  const monthlyFee = req.body.monthly_fee ? parseAmount(req.body.monthly_fee, true) : 0;
   const openingDue = req.body.opening_due ? parseAmount(req.body.opening_due, true) : 0;
+  const openingMonths = openingDue > 0 && monthlyFee > 0 ? Math.max(1, Math.round(openingDue / monthlyFee)) : 0;
   const created = await appendRow("Members", {
     member_code: code,
     name,
     phone,
     group: clean(req.body.group, 80) || "সাধারণ সদস্য",
     donation_category: clean(req.body.donation_category, 60) || "টাকা",
-    monthly_fee: req.body.monthly_fee ? parseAmount(req.body.monthly_fee, true) : 0,
+    monthly_fee: monthlyFee,
     previous_due: openingDue,
+    previous_due_months: openingMonths,
     address: clean(req.body.address, 200),
     status: clean(req.body.status, 30) || "সক্রিয়",
     notes: clean(req.body.notes, 300)
   });
 
-  await logAudit(req.user.username, "সদস্য যোগ", "সদস্য ব্যবস্থাপনা", `${name} (${code})${openingDue > 0 ? ` - পূর্বের বকেয়া: ${openingDue}` : ""}`);
+  await logAudit(req.user.username, "সদস্য যোগ", "সদস্য ব্যবস্থাপনা", `${name} (${code})${openingDue > 0 ? ` - পূর্বের বকেয়া: ${openingMonths} মাস (৳${openingDue})` : ""}`);
   res.json(created);
 }));
 
@@ -408,13 +411,15 @@ app.post("/api/members/:id/add-due", requireLogin, requireRole("Administrator", 
   const dueAmount = parseAmount(req.body.amount, false);
   const mCount = Math.max(1, Number(req.body.month_count || 1));
   const currentDue = Math.max(0, Number(member.previous_due) || 0);
+  const currentMonths = Math.max(0, Number(member.previous_due_months) || 0);
   const newDue = Math.round((currentDue + dueAmount) * 100) / 100;
+  const newMonths = currentMonths + mCount;
   const extraNote = clean(req.body.note, 200);
-  const patch = { previous_due: newDue };
+  const patch = { previous_due: newDue, previous_due_months: newMonths };
   if (extraNote) patch.notes = extraNote;
 
   const updated = await updateRowById("Members", member.id, patch);
-  await logAudit(req.user.username, "বকেয়া এন্ট্রি", "সদস্য বকেয়া", `${member.name}: +${dueAmount} (${mCount} মাস), মোট বাকি: ${newDue}`);
+  await logAudit(req.user.username, "বকেয়া এন্ট্রি", "সদস্য বকেয়া", `[${member.member_code}] ${member.name}: +${mCount} মাস (+৳${dueAmount}), মোট বকেয়া: ${newMonths} মাস (৳${newDue})`);
   res.json(updated);
 }));
 
@@ -428,8 +433,11 @@ app.post("/api/members/:id/pay-previous-due", requireLogin, requireRole("Adminis
 
   const payAmt = Math.min(currentDue, parseAmount(req.body.add_amount || currentDue, false));
   const remainDue = Math.round((currentDue - payAmt) * 100) / 100;
+  const fee = Number(member.monthly_fee) || 0;
+  const currentMonths = Math.max(0, Number(member.previous_due_months) || 0);
+  const remainMonths = remainDue <= 0 ? 0 : (fee > 0 ? Math.max(1, Math.ceil(remainDue / fee)) : currentMonths);
 
-  await updateRowById("Members", member.id, { previous_due: remainDue });
+  await updateRowById("Members", member.id, { previous_due: remainDue, previous_due_months: remainMonths });
 
   const result = await recordFinancialEntry({
     date: req.body.date,
@@ -444,12 +452,12 @@ app.post("/api/members/:id/pay-previous-due", requireLogin, requireRole("Adminis
     person: member.name,
     phone: member.phone,
     referenceId: member.id,
-    note: clean(req.body.note, 300) || `পূর্বের বকেয়া হতে আদায় (অবশিষ্ট বকেয়া: ৳${remainDue})`,
+    note: clean(req.body.note, 300) || `পূর্বের বকেয়া হতে আদায় (অবশিষ্ট: ${remainMonths} মাস / ৳${remainDue})`,
     username: req.user.username
   });
 
-  await logAudit(req.user.username, "পূর্বের বকেয়া পরিশোধ", "সদস্য বকেয়া", `${member.name}: ${payAmt} (বাকি: ${remainDue})`);
-  res.json({ member: { ...member, previous_due: remainDue }, invoice: result.invoice });
+  await logAudit(req.user.username, "পূর্বের বকেয়া পরিশোধ", "সদস্য বকেয়া", `[${member.member_code}] ${member.name}: ৳${payAmt} (বাকি: ${remainMonths} মাস / ৳${remainDue})`);
+  res.json({ member: { ...member, previous_due: remainDue, previous_due_months: remainMonths }, invoice: result.invoice });
 }));
 
 app.put("/api/members/:id", requireLogin, requireRole("Administrator", "Secretary", "Treasurer"), asyncRoute(async (req, res) => {
@@ -459,6 +467,7 @@ app.put("/api/members/:id", requireLogin, requireRole("Administrator", "Secretar
   }
   if (req.body.monthly_fee !== undefined) patch.monthly_fee = parseAmount(req.body.monthly_fee, true);
   if (req.body.previous_due !== undefined) patch.previous_due = parseAmount(req.body.previous_due, true);
+  if (req.body.previous_due_months !== undefined) patch.previous_due_months = parseAmount(req.body.previous_due_months, true);
   const updated = await updateRowById("Members", req.params.id, patch);
   await logAudit(req.user.username, "সদস্য হালনাগাদ", "সদস্য ব্যবস্থাপনা", updated.name);
   res.json(updated);
