@@ -392,34 +392,34 @@
 
         <!-- Option 1: Member & Musalli List -->
         <div class="panel mem-tab" id="memTab-list">
-          <div class="panel-head">
+          <div class="panel-head" style="margin-bottom:10px">
             <h2>সদস্য ও মুসল্লি তালিকা</h2>
-            <div class="btn-row">
-              <button class="primary" type="button" id="openAddMemberModalBtn">➕ নতুন সদস্য ও মুসল্লি</button>
-              <select id="memberGroupFilter" style="width:auto">
-                <option value="">সব গ্রুপ</option>
-                <option>সাধারণ সদস্য</option>
-                <option>মাসিক চাঁদাদাতা</option>
-                <option>আজীবন সদস্য</option>
-                <option>মুসল্লি</option>
-              </select>
-              <select id="memberCategoryFilter" style="width:auto">
-                <option value="">সব দানের ক্যাটাগরি</option>
-                <option value="টাকা">টাকা</option>
-                <option value="ধান">ধান</option>
-                <option value="অন্যান্য">অন্যান্য</option>
-              </select>
-              <select id="memberStatusFilter" style="width:auto">
-                <option value="">সব অবস্থা</option>
-                <option>সক্রিয়</option>
-                <option>নিষ্ক্রিয়</option>
-              </select>
-              <input class="search-inp" id="memberSearch" placeholder="নাম, মোবাইল বা কোড খুঁজুন...">
-              <button class="primary alt" type="button" id="openBulkDueSmsFromList">📨 পাওনা অনুযায়ী SMS</button>
-              <button class="icon-print-btn" type="button" id="printMembersListBtn" title="তালিকা প্রিন্ট / PDF" aria-label="প্রিন্ট">
-                <svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2"><path d="M6 9V3h12v6M6 18H4a2 2 0 0 1-2-2v-5a2 2 0 0 1 2-2h16a2 2 0 0 1 2 2v5a2 2 0 0 1-2 2h-2"/><rect x="6" y="14" width="12" height="7"/></svg>
-              </button>
-            </div>
+          </div>
+          <div class="single-line-toolbar">
+            <button class="primary" type="button" id="openAddMemberModalBtn">➕ নতুন সদস্য ও মুসল্লি</button>
+            <select id="memberGroupFilter">
+              <option value="">সব গ্রুপ</option>
+              <option>সাধারণ সদস্য</option>
+              <option>মাসিক চাঁদাদাতা</option>
+              <option>আজীবন সদস্য</option>
+              <option>মুসল্লি</option>
+            </select>
+            <select id="memberCategoryFilter">
+              <option value="">সব ক্যাটাগরি</option>
+              <option value="টাকা">টাকা</option>
+              <option value="ধান">ধান</option>
+              <option value="অন্যান্য">অন্যান্য</option>
+            </select>
+            <select id="memberStatusFilter">
+              <option value="">সব অবস্থা</option>
+              <option>সক্রিয়</option>
+              <option>নিষ্ক্রিয়</option>
+            </select>
+            <input class="search-inp" id="memberSearch" placeholder="নাম, মোবাইল বা কোড খুঁজুন...">
+            <button class="primary alt" type="button" id="openBulkDueSmsFromList">📨 পাওনা অনুযায়ী SMS</button>
+            <button class="icon-print-btn" type="button" id="printMembersListBtn" title="তালিকা প্রিন্ট / PDF" aria-label="প্রিন্ট">
+              <svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2"><path d="M6 9V3h12v6M6 18H4a2 2 0 0 1-2-2v-5a2 2 0 0 1 2-2h16a2 2 0 0 1 2 2v5a2 2 0 0 1-2 2h-2"/><rect x="6" y="14" width="12" height="7"/></svg>
+            </button>
           </div>
           <div class="table-wrap">
             <table>
