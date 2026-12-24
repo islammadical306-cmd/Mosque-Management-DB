@@ -19,6 +19,48 @@ function toast(msg, isError = false) {
   el._timer = setTimeout(() => el.classList.remove("show"), 3600);
 }
 
+function customConfirm({
+  title = "নিশ্চিত করুন",
+  message = "আপনি কি এই কাজটি করতে নিশ্চিত?",
+  icon = "⚠️",
+  confirmText = "হ্যাঁ, নিশ্চিত",
+  cancelText = "বাতিল",
+  danger = false
+} = {}) {
+  return new Promise((resolve) => {
+    const modal = $("#confirmModal");
+    const iconEl = $("#confirmModalIcon");
+    const okBtn = $("#confirmOkBtn");
+    const cancelBtn = $("#confirmCancelBtn");
+
+    $("#confirmModalTitle").textContent = title;
+    $("#confirmModalMessage").textContent = message;
+    iconEl.textContent = icon;
+    iconEl.className = `confirm-icon ${danger ? "danger" : "info"}`;
+    okBtn.textContent = confirmText;
+    okBtn.className = danger ? "primary danger-solid" : "primary";
+    cancelBtn.textContent = cancelText;
+
+    const cleanup = (res) => {
+      modal.classList.add("hidden");
+      okBtn.onclick = null;
+      cancelBtn.onclick = null;
+      modal.onclick = null;
+      document.removeEventListener("keydown", onKey);
+      resolve(res);
+    };
+    const onKey = (e) => { if (e.key === "Escape") cleanup(false); };
+
+    okBtn.onclick = () => cleanup(true);
+    cancelBtn.onclick = () => cleanup(false);
+    modal.onclick = (e) => { if (e.target === modal) cleanup(false); };
+    document.addEventListener("keydown", onKey);
+
+    modal.classList.remove("hidden");
+    okBtn.focus();
+  });
+}
+
 async function api(url, options = {}) {
   const res = await fetch("/api" + url, {
     ...options,
@@ -375,10 +417,14 @@ function getMemberInvoices(member) {
 }
 
 function getMemberDueSummary(member) {
+  const previousDue = Math.max(0, Number(member.previous_due) || 0);
   const unpaidInvoices = getMemberInvoices(member).filter((i) => Number(i.due_amount) > 0);
-  const totalDue = unpaidInvoices.reduce((s, i) => s + (Number(i.due_amount) || 0), 0);
-  const dueMonthsText = unpaidInvoices.map((i) => i.category.replace(/^বকেয়া চাঁদা\s*\(|\)$/g, "")).join(", ");
-  return { totalDue, unpaidInvoices, dueMonthsText };
+  const invoiceDue = unpaidInvoices.reduce((s, i) => s + (Number(i.due_amount) || 0), 0);
+  const totalDue = Math.round((previousDue + invoiceDue) * 100) / 100;
+  const parts = [];
+  if (previousDue > 0) parts.push("পূর্বের বকেয়া");
+  unpaidInvoices.forEach((i) => parts.push(i.category.replace(/^বকেয়া চাঁদা\s*\(|\)$/g, "")));
+  return { previousDue, invoiceDue, totalDue, unpaidInvoices, dueMonthsText: parts.join(", ") };
 }
 
 async function loadMembers() {
@@ -559,8 +605,9 @@ window.openCollectModal = (memberId, presetMonth = "") => {
 
   collectContext = {
     member,
+    previousDue: dueInfo.previousDue,
     unpaidInvoices: dueInfo.unpaidInvoices,
-    selectedMonths: dueInfo.unpaidInvoices.length > 0 && !presetMonth ? [] : [defMonth]
+    selectedMonths: dueInfo.totalDue > 0 && !presetMonth ? [] : [defMonth]
   };
 
   $("#collectPaymentForm").reset();
@@ -572,20 +619,33 @@ window.openCollectModal = (memberId, presetMonth = "") => {
   `;
 
   const duesWrap = $("#collectExistingDuesWrap");
-  if (dueInfo.unpaidInvoices.length) {
+  const dueCards = [];
+  if (dueInfo.previousDue > 0) {
+    dueCards.push(`
+      <label style="display:flex;align-items:center;justify-content:space-between;margin:0;padding:8px 10px;border:1px solid #fecaca;background:#fff7f7;border-radius:10px;font-weight:600">
+        <span style="display:flex;align-items:center;gap:8px">
+          <input type="checkbox" id="collectPrevDueChk" class="collect-due-chk" value="__PREV_DUE__" data-due="${dueInfo.previousDue}" checked style="width:auto">
+          <span>এন্ট্রিকৃত পূর্বের বকেয়া (${esc(member.notes || "মাসিক বকেয়া")})</span>
+        </span>
+        <b style="color:#b91c1c">${money(dueInfo.previousDue)}</b>
+      </label>
+    `);
+  }
+  for (const inv of dueInfo.unpaidInvoices) {
+    dueCards.push(`
+      <label style="display:flex;align-items:center;justify-content:space-between;margin:0;padding:8px 10px;border:1px solid #fecaca;background:#fff7f7;border-radius:10px;font-weight:600">
+        <span style="display:flex;align-items:center;gap:8px">
+          <input type="checkbox" class="collect-due-chk" value="${esc(inv.id)}" data-due="${Number(inv.due_amount) || 0}" checked style="width:auto">
+          <span>${esc(inv.invoice_no)} — ${esc(inv.category)}</span>
+        </span>
+        <b style="color:#b91c1c">${money(inv.due_amount)}</b>
+      </label>
+    `);
+  }
+  if (dueCards.length) {
     duesWrap.innerHTML = `
-      <span style="font-size:13px;font-weight:700;color:#991b1b;display:block;margin-bottom:6px">পূর্বের বকেয়া ইনভয়েসসমূহ (আগে পরিশোধের জন্য টিক দিন):</span>
-      <div class="cards-stack" style="gap:6px;margin-bottom:8px">
-        ${dueInfo.unpaidInvoices.map((inv) => `
-          <label style="display:flex;align-items:center;justify-content:space-between;margin:0;padding:8px 10px;border:1px solid #fecaca;background:#fff7f7;border-radius:10px;font-weight:600">
-            <span style="display:flex;align-items:center;gap:8px">
-              <input type="checkbox" class="collect-due-chk" value="${esc(inv.id)}" data-due="${Number(inv.due_amount) || 0}" checked style="width:auto">
-              <span>${esc(inv.invoice_no)} — ${esc(inv.category)}</span>
-            </span>
-            <b style="color:#b91c1c">${money(inv.due_amount)}</b>
-          </label>
-        `).join("")}
-      </div>
+      <span style="font-size:13px;font-weight:700;color:#991b1b;display:block;margin-bottom:6px">পূর্বের বকেয়া (আগে পরিশোধের জন্য টিক দিন):</span>
+      <div class="cards-stack" style="gap:6px;margin-bottom:8px">${dueCards.join("")}</div>
     `;
     duesWrap.querySelectorAll(".collect-due-chk").forEach((chk) => {
       chk.addEventListener("change", () => syncCollectTotals(false));
@@ -844,6 +904,25 @@ function getDueListData() {
   const mode = $("#dueModeSelect").value || "all";
   const items = [];
 
+  if (mode === "all" || mode === "previous") {
+    for (const m of cacheData.members) {
+      const prevDue = Math.max(0, Number(m.previous_due) || 0);
+      if (prevDue > 0) {
+        items.push({
+          kind: "previous_due",
+          memberId: m.id,
+          name: m.name,
+          code: m.member_code,
+          phone: m.phone,
+          label: `পূর্বের মাসিক বকেয়া${m.notes ? ` (${m.notes})` : ""}`,
+          total: prevDue,
+          paid: 0,
+          due: prevDue
+        });
+      }
+    }
+  }
+
   if (mode === "all" || mode === "monthly") {
     const activeMembers = cacheData.members.filter((m) => m.status !== "নিষ্ক্রিয়" && Number(m.monthly_fee) > 0);
     const monthLower = monthLabel.toLowerCase();
@@ -921,11 +1000,14 @@ function renderDueList() {
       <td style="color:#15803d">${money(item.paid)}</td>
       <td style="color:#b91c1c;font-weight:700">${money(item.due)}</td>
       <td class="btn-row">
-        ${item.kind === "monthly"
-          ? `<button class="mini-btn" onclick="collectMemberDue('${esc(item.memberId)}', ${item.due}, '${esc(data.monthLabel)}')">চাঁদা নিন</button>
+        ${item.kind === "previous_due"
+          ? `<button class="mini-btn" onclick="payMemberPreviousDue('${esc(item.memberId)}')">পরিশোধ</button>
              <button class="mini-btn" onclick="viewMemberHistory('${esc(item.memberId)}')">হিস্টোরি</button>`
-          : `<button class="mini-btn" onclick="payDueInvoice('${esc(item.invoiceId)}')">পরিশোধ</button>
-             <button class="mini-btn" onclick="openInvoiceById('${esc(item.invoiceId)}')">রসিদ</button>`}
+          : item.kind === "monthly"
+            ? `<button class="mini-btn" onclick="collectMemberDue('${esc(item.memberId)}', ${item.due}, '${esc(data.monthLabel)}')">চাঁদা নিন</button>
+               <button class="mini-btn" onclick="viewMemberHistory('${esc(item.memberId)}')">হিস্টোরি</button>`
+            : `<button class="mini-btn" onclick="payDueInvoice('${esc(item.invoiceId)}')">পরিশোধ</button>
+               <button class="mini-btn" onclick="openInvoiceById('${esc(item.invoiceId)}')">রসিদ</button>`}
       </td>
     </tr>
   `).join("") || `<tr><td colspan="8">এই ফিল্টারে কোনো বাকি পাওয়া যায়নি। আলহামদুলিল্লাহ!</td></tr>`;
@@ -1359,29 +1441,57 @@ function triggerPrint(format) {
   setTimeout(() => document.body.classList.remove("printing-invoice"), 400);
 }
 
-let activePayDueInvoice = null;
+let activePayDueTarget = null; // { type: "invoice" | "previous_due", due, label, status }
 
 function updatePayDueCalc() {
-  if (!activePayDueInvoice) return;
-  const currentDue = Number(activePayDueInvoice.due_amount) || 0;
+  if (!activePayDueTarget) return;
+  const currentDue = Number(activePayDueTarget.due) || 0;
   const payAmt = Math.max(0, Math.min(currentDue, Number($("#payDueAmountInput").value || 0)));
   const remain = Math.max(0, Math.round((currentDue - payAmt) * 100) / 100);
-  const nextStatus = remain <= 0 ? "Paid" : (payAmt > 0 ? "Partial" : activePayDueInvoice.status);
+  const nextStatus = remain <= 0 ? "Paid" : (payAmt > 0 ? "Partial" : "Unpaid");
   $("#payDueAutoCalc").innerHTML = `
     পরিশোধের পর বাকি থাকবে: <b style="color:${remain > 0 ? "#b91c1c" : "#15803d"}">${money(remain)}</b>
-    | নতুন স্ট্যাটাস: <span class="badge ${esc(nextStatus)}">${esc(nextStatus)}</span>
+    | অবস্থা: <span class="badge ${esc(nextStatus)}">${esc(nextStatus)}</span>
   `;
 }
+
+window.payMemberPreviousDue = (memberId) => {
+  const m = cacheData.members.find((x) => String(x.id) === String(memberId));
+  if (!m) return;
+  const due = Math.max(0, Number(m.previous_due) || 0);
+  if (due <= 0) return toast("এই সদস্যের কোনো বকেয়া নেই।");
+
+  activePayDueTarget = { type: "previous_due", due, member: m };
+  $("#payDueForm").reset();
+  $("#payDueInvoiceId").value = "";
+  $("#payDueMemberId").value = m.id;
+  $("#payDueAmountInput").value = due;
+  $("#payDueAmountInput").max = due;
+  $("#payDueMethodInput").value = "নগদ";
+  $("#payDueDateInput").value = new Date().toLocaleDateString("en-CA");
+
+  $("#payDueSummaryBox").innerHTML = `
+    <div>সদস্য কোড: <span class="inv-no-pill">${esc(m.member_code)}</span></div>
+    <div>নাম / মুসল্লি: <b>${esc(m.name)}</b> (${esc(m.phone)})</div>
+    <div>বিবরণ: <b>পূর্বের মাসিক বকেয়া</b></div>
+    <div>মোট বকেয়া: <b style="color:#b91c1c">${money(due)}</b></div>
+  `;
+
+  updatePayDueCalc();
+  $("#payDueModal").classList.remove("hidden");
+};
 
 window.payDueInvoice = (id) => {
   const inv = cacheData.invoices.find((i) => String(i.id) === String(id)) || activeInvoice;
   if (!inv) return;
-  activePayDueInvoice = inv;
+  const due = Number(inv.due_amount) || 0;
+  activePayDueTarget = { type: "invoice", due, inv };
 
   $("#payDueForm").reset();
+  $("#payDueMemberId").value = "";
   $("#payDueInvoiceId").value = inv.id;
-  $("#payDueAmountInput").value = Number(inv.due_amount) || 0;
-  $("#payDueAmountInput").max = Number(inv.due_amount) || 0;
+  $("#payDueAmountInput").value = due;
+  $("#payDueAmountInput").max = due;
   $("#payDueMethodInput").value = inv.payment_method || "নগদ";
   $("#payDueDateInput").value = new Date().toLocaleDateString("en-CA");
 
@@ -1579,7 +1689,15 @@ async function loadAuditLogs() {
 }
 
 window.deleteRecord = async (basePath, id, reloadFn) => {
-  if (!confirm("আপনি কি নিশ্চিতভাবে তথ্যটি মুছে ফেলতে চান?")) return;
+  const ok = await customConfirm({
+    title: "তথ্য মুছে ফেলা নিশ্চিত করুন",
+    message: "আপনি কি নিশ্চিতভাবে এই তথ্যটি স্থায়ীভাবে মুছে ফেলতে চান? এটি আর ফিরিয়ে আনা যাবে না।",
+    icon: "🗑️",
+    confirmText: "হ্যাঁ, মুছে ফেলুন",
+    cancelText: "না, থাক",
+    danger: true
+  });
+  if (!ok) return;
   try {
     await api(`${basePath}/${id}`, { method: "DELETE" });
     toast("তথ্যটি মুছে ফেলা হয়েছে।");
@@ -1728,10 +1846,18 @@ $("#collectPaymentForm").addEventListener("submit", async (e) => {
     for (const d of checkedDues) {
       if (cashLeft <= 0) break;
       const payAmt = Math.min(d.due, cashLeft);
-      lastInvoice = await api(`/invoices/${d.id}/pay`, {
-        method: "POST",
-        body: JSON.stringify({ add_amount: payAmt, payment_method: data.payment_method, note: data.note })
-      });
+      if (d.id === "__PREV_DUE__") {
+        const res = await api(`/members/${memberId}/pay-previous-due`, {
+          method: "POST",
+          body: JSON.stringify({ add_amount: payAmt, payment_method: data.payment_method, note: data.note })
+        });
+        lastInvoice = res.invoice;
+      } else {
+        lastInvoice = await api(`/invoices/${d.id}/pay`, {
+          method: "POST",
+          body: JSON.stringify({ add_amount: payAmt, payment_method: data.payment_method, note: data.note })
+        });
+      }
       cashLeft = Math.round((cashLeft - payAmt) * 100) / 100;
     }
 
@@ -1785,7 +1911,14 @@ $("#bulkDueTemplate").addEventListener("input", renderBulkDueSmsPreview);
 $("#sendAllDueSmsBtn").onclick = async () => {
   const prepared = renderBulkDueSmsPreview();
   if (!prepared.length) return toast("পাঠানোর মতো কোনো পাওনাদার নেই।", true);
-  if (!confirm(`${bnNum(prepared.length)} জন পাওনাদারকে তাদের নিজ নিজ বকেয়া অনুযায়ী SMS পাঠাবেন?`)) return;
+  const ok = await customConfirm({
+    title: "সকলকে পাওনা SMS পাঠান",
+    message: `${bnNum(prepared.length)} জন পাওনাদারকে তাদের নিজ নিজ বকেয়া অনুযায়ী ব্যক্তিগত SMS পাঠাতে চান?`,
+    icon: "📨",
+    confirmText: "হ্যাঁ, পাঠান",
+    cancelText: "বাতিল"
+  });
+  if (!ok) return;
   try {
     const r = await api("/sms/bulk-personalized", {
       method: "POST",
@@ -1906,7 +2039,14 @@ $("#smsTemplateSelect").addEventListener("change", (e) => {
 $("#smsForm").addEventListener("submit", async (e) => {
   e.preventDefault();
   const data = Object.fromEntries(new FormData(e.target));
-  if (!confirm("নির্বাচিত প্রাপকদের SMS পাঠাতে চান?")) return;
+  const ok = await customConfirm({
+    title: "Bulk SMS পাঠান",
+    message: "নির্বাচিত প্রাপকদের সবাইকে এই SMS বার্তাটি পাঠাতে চান?",
+    icon: "✉",
+    confirmText: "হ্যাঁ, SMS পাঠান",
+    cancelText: "বাতিল"
+  });
+  if (!ok) return;
   try {
     const r = await api("/sms/bulk", { method: "POST", body: JSON.stringify(data) });
     $("#smsResult").textContent = `মোট: ${bnNum(r.total)}, সফল: ${bnNum(r.sent)}, ব্যর্থ: ${bnNum(r.failed)}`;
@@ -1958,22 +2098,35 @@ $("#payDueAmountInput").addEventListener("input", updatePayDueCalc);
 $("#payDueForm").addEventListener("submit", async (e) => {
   e.preventDefault();
   const data = Object.fromEntries(new FormData(e.target));
-  const id = data.invoice_id;
   try {
-    const updated = await api(`/invoices/${id}/pay`, {
-      method: "POST",
-      body: JSON.stringify({
-        add_amount: Number(data.add_amount),
-        payment_method: data.payment_method,
-        date: data.date,
-        note: data.note
-      })
-    });
+    let resultInvoice = null;
+    if (data.member_id) {
+      const res = await api(`/members/${data.member_id}/pay-previous-due`, {
+        method: "POST",
+        body: JSON.stringify({
+          add_amount: Number(data.add_amount),
+          payment_method: data.payment_method,
+          date: data.date,
+          note: data.note
+        })
+      });
+      resultInvoice = res.invoice;
+    } else if (data.invoice_id) {
+      resultInvoice = await api(`/invoices/${data.invoice_id}/pay`, {
+        method: "POST",
+        body: JSON.stringify({
+          add_amount: Number(data.add_amount),
+          payment_method: data.payment_method,
+          date: data.date,
+          note: data.note
+        })
+      });
+    }
     closeModal("payDueModal");
-    toast("বকেয়া পরিশোধ সম্পন্ন ও লেজারে যুক্ত হয়েছে!");
+    toast("বকেয়া পরিশোধ সম্পন্ন হয়েছে!");
     loadInvoices();
     if (!$("#page-members").classList.contains("hidden")) await loadMembers();
-    openInvoiceModal(updated);
+    if (resultInvoice) openInvoiceModal(resultInvoice);
   } catch (err) {
     toast(err.message, true);
   }

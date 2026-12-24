@@ -280,7 +280,8 @@ app.get("/api/dashboard", requireLogin, asyncRoute(async (req, res) => {
     });
     if (!hasMonthInv) currentMonthUnbilledDue += fee;
   }
-  const totalPendingDue = totalDue + currentMonthUnbilledDue;
+  const totalMemberPreviousDue = members.reduce((s, m) => s + Math.max(0, Number(m.previous_due) || 0), 0);
+  const totalPendingDue = totalDue + totalMemberPreviousDue + currentMonthUnbilledDue;
 
   const sortedInvoices = [...invoices].sort((a, b) => String(b.created_at).localeCompare(String(a.created_at)));
   const latestInvoice = sortedInvoices[0] || null;
@@ -323,6 +324,7 @@ app.get("/api/dashboard", requireLogin, asyncRoute(async (req, res) => {
       totalDonation,
       expenseCount: expenseRows.length,
       totalDue,
+      totalMemberPreviousDue,
       monthlyExpected,
       yearlyExpected,
       currentMonthIncome,
@@ -380,6 +382,7 @@ app.post("/api/members", requireLogin, requireRole("Administrator", "Secretary",
 
   const existing = await readTab("Members");
   const code = clean(req.body.member_code, 30) || `MEM-${String(existing.length + 1).padStart(4, "0")}`;
+  const openingDue = req.body.opening_due ? parseAmount(req.body.opening_due, true) : 0;
   const created = await appendRow("Members", {
     member_code: code,
     name,
@@ -387,64 +390,66 @@ app.post("/api/members", requireLogin, requireRole("Administrator", "Secretary",
     group: clean(req.body.group, 80) || "সাধারণ সদস্য",
     donation_category: clean(req.body.donation_category, 60) || "টাকা",
     monthly_fee: req.body.monthly_fee ? parseAmount(req.body.monthly_fee, true) : 0,
+    previous_due: openingDue,
     address: clean(req.body.address, 200),
     status: clean(req.body.status, 30) || "সক্রিয়",
     notes: clean(req.body.notes, 300)
   });
 
-  const openingDue = req.body.opening_due ? parseAmount(req.body.opening_due, true) : 0;
-  let dueInvoice = null;
-  if (openingDue > 0) {
-    const dueMonths = clean(req.body.opening_due_months, 120) || "পূর্বের বকেয়া মাস";
-    const entry = await recordFinancialEntry({
-      date: req.body.date,
-      txType: "আয়",
-      subType: "সদস্য চাঁদা",
-      invoiceType: "সদস্য চাঁদার রসিদ",
-      category: `বকেয়া চাঁদা (${dueMonths})`,
-      totalAmount: openingDue,
-      paidAmount: 0,
-      requestedStatus: "Unpaid",
-      paymentMethod: "নগদ",
-      person: created.name,
-      phone: created.phone,
-      referenceId: created.id,
-      note: `${created.member_code} - পূর্বের মাসিক বকেয়া (${dueMonths})`,
-      username: req.user.username
-    });
-    dueInvoice = entry.invoice;
-  }
-
-  await logAudit(req.user.username, "সদস্য যোগ", "সদস্য ব্যবস্থাপনা", `${name} (${code})`);
-  res.json({ ...created, dueInvoice });
+  await logAudit(req.user.username, "সদস্য যোগ", "সদস্য ব্যবস্থাপনা", `${name} (${code})${openingDue > 0 ? ` - পূর্বের বকেয়া: ${openingDue}` : ""}`);
+  res.json(created);
 }));
 
 app.post("/api/members/:id/add-due", requireLogin, requireRole("Administrator", "Treasurer", "Secretary"), asyncRoute(async (req, res) => {
-  const members = await readTab("Members");
+  const members = await readTab("Members", true);
   const member = members.find((m) => String(m.id) === String(req.params.id));
   if (!member) return res.status(404).json({ error: "সদস্য খুঁজে পাওয়া যায়নি।" });
 
   const dueAmount = parseAmount(req.body.amount, false);
   const mCount = Math.max(1, Number(req.body.month_count || 1));
-  const months = clean(req.body.months, 160) || `${mCount.toLocaleString("bn-BD")} মাসের বকেয়া`;
+  const currentDue = Math.max(0, Number(member.previous_due) || 0);
+  const newDue = Math.round((currentDue + dueAmount) * 100) / 100;
+  const extraNote = clean(req.body.note, 200);
+  const patch = { previous_due: newDue };
+  if (extraNote) patch.notes = extraNote;
+
+  const updated = await updateRowById("Members", member.id, patch);
+  await logAudit(req.user.username, "বকেয়া এন্ট্রি", "সদস্য বকেয়া", `${member.name}: +${dueAmount} (${mCount} মাস), মোট বাকি: ${newDue}`);
+  res.json(updated);
+}));
+
+app.post("/api/members/:id/pay-previous-due", requireLogin, requireRole("Administrator", "Treasurer"), asyncRoute(async (req, res) => {
+  const members = await readTab("Members", true);
+  const member = members.find((m) => String(m.id) === String(req.params.id));
+  if (!member) return res.status(404).json({ error: "সদস্য খুঁজে পাওয়া যায়নি।" });
+
+  const currentDue = Math.max(0, Number(member.previous_due) || 0);
+  if (currentDue <= 0) return res.status(400).json({ error: "এই সদস্যের কোনো পূর্বের বকেয়া নেই।" });
+
+  const payAmt = Math.min(currentDue, parseAmount(req.body.add_amount || currentDue, false));
+  const remainDue = Math.round((currentDue - payAmt) * 100) / 100;
+
+  await updateRowById("Members", member.id, { previous_due: remainDue });
+
   const result = await recordFinancialEntry({
     date: req.body.date,
     txType: "আয়",
     subType: "সদস্য চাঁদা",
     invoiceType: "সদস্য চাঁদার রসিদ",
-    category: `বকেয়া চাঁদা (${months})`,
-    totalAmount: dueAmount,
-    paidAmount: 0,
-    requestedStatus: "Unpaid",
-    paymentMethod: "নগদ",
+    category: "পূর্বের বকেয়া চাঁদা আদায়",
+    totalAmount: payAmt,
+    paidAmount: payAmt,
+    requestedStatus: "Paid",
+    paymentMethod: req.body.payment_method || "নগদ",
     person: member.name,
     phone: member.phone,
     referenceId: member.id,
-    note: clean(req.body.note, 300) || `${member.member_code || ""} - মাসিক বকেয়া (${months})`,
+    note: clean(req.body.note, 300) || `পূর্বের বকেয়া হতে আদায় (অবশিষ্ট বকেয়া: ৳${remainDue})`,
     username: req.user.username
   });
-  await logAudit(req.user.username, "বকেয়া এন্ট্রি", "সদস্য বকেয়া", `${member.name}: ${dueAmount} (${months})`);
-  res.json(result);
+
+  await logAudit(req.user.username, "পূর্বের বকেয়া পরিশোধ", "সদস্য বকেয়া", `${member.name}: ${payAmt} (বাকি: ${remainDue})`);
+  res.json({ member: { ...member, previous_due: remainDue }, invoice: result.invoice });
 }));
 
 app.put("/api/members/:id", requireLogin, requireRole("Administrator", "Secretary", "Treasurer"), asyncRoute(async (req, res) => {
@@ -453,6 +458,7 @@ app.put("/api/members/:id", requireLogin, requireRole("Administrator", "Secretar
     if (req.body[k] !== undefined) patch[k] = clean(req.body[k], 200);
   }
   if (req.body.monthly_fee !== undefined) patch.monthly_fee = parseAmount(req.body.monthly_fee, true);
+  if (req.body.previous_due !== undefined) patch.previous_due = parseAmount(req.body.previous_due, true);
   const updated = await updateRowById("Members", req.params.id, patch);
   await logAudit(req.user.username, "সদস্য হালনাগাদ", "সদস্য ব্যবস্থাপনা", updated.name);
   res.json(updated);

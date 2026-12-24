@@ -462,8 +462,7 @@
                 <option>নিষ্ক্রিয়</option>
               </select>
             </label>
-            <label>পূর্বের মাসিক বকেয়া (৳) <small class="muted">(যদি থাকে)</small><input name="opening_due" type="number" min="0" value="0"></label>
-            <label class="full">বকেয়া মাসসমূহ <small class="muted">(যদি বকেয়া থাকে)</small><input name="opening_due_months" placeholder="যেমন: অক্টোবর, নভেম্বর ২০২৬"></label>
+            <label>পূর্বের বকেয়া (৳) <small class="muted">(যদি থাকে)</small><input name="opening_due" type="number" min="0" value="0"></label>
             <label class="full">মন্তব্য<input name="notes"></label>
             <div class="full btn-row">
               <button class="primary" type="submit">নতুন সদস্য সংরক্ষণ করুন</button>
@@ -563,7 +562,8 @@
               <option value="ডিসেম্বর ২০২৬"></option>
             </datalist>
             <select id="dueModeSelect">
-              <option value="all">সকল বাকি (মাসিক চাঁদা + বকেয়া ইনভয়েস)</option>
+              <option value="all">সকল বাকি (পূর্বের বকেয়া + চলতি মাস + ইনভয়েস)</option>
+              <option value="previous">শুধু এন্ট্রিকৃত পূর্বের বকেয়া</option>
               <option value="monthly">শুধু নির্বাচিত মাসের অনাদায়ী চাঁদা</option>
               <option value="invoices">শুধু বকেয়া ইনভয়েস (Unpaid / Partial)</option>
             </select>
@@ -1180,6 +1180,7 @@
           </select>
         </label>
         <label>মাসিক চাঁদা (৳)<input name="monthly_fee" type="number" min="0" required></label>
+        <label>পূর্বের বকেয়া (৳)<input name="previous_due" type="number" min="0" step="0.01"></label>
         <label>ঠিকানা<input name="address"></label>
         <label>অবস্থা
           <select name="status">
@@ -1298,6 +1299,7 @@
       <div class="ledger-summary" id="payDueSummaryBox" style="margin-bottom:10px;display:grid;gap:4px"></div>
       <form id="payDueForm" class="form-grid">
         <input type="hidden" name="invoice_id" id="payDueInvoiceId">
+        <input type="hidden" name="member_id" id="payDueMemberId">
         <label class="full">পরিশোধের পরিমাণ (৳)
           <input name="add_amount" id="payDueAmountInput" type="number" min="1" step="0.01" required>
         </label>
@@ -1318,6 +1320,19 @@
           <button class="ghost" type="button" onclick="closeModal('payDueModal')">বাতিল</button>
         </div>
       </form>
+    </div>
+  </div>
+
+  <!-- Modern Custom Confirmation Modal -->
+  <div class="modal hidden" id="confirmModal" style="z-index:250">
+    <div class="modal-card confirm-card">
+      <div class="confirm-icon" id="confirmModalIcon">⚠️</div>
+      <h3 id="confirmModalTitle">নিশ্চিত করুন</h3>
+      <p id="confirmModalMessage">আপনি কি এই কাজটি করতে নিশ্চিত?</p>
+      <div class="confirm-actions">
+        <button class="ghost" type="button" id="confirmCancelBtn">বাতিল</button>
+        <button class="primary" type="button" id="confirmOkBtn">হ্যাঁ, নিশ্চিত</button>
+      </div>
     </div>
   </div>
 
