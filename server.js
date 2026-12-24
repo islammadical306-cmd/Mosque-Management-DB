@@ -74,6 +74,7 @@ async function recordFinancialEntry({
     category: clean(category, 100),
     person: clean(person, 120) || "-",
     phone: clean(phone, 30),
+    reference_id: clean(referenceId, 80),
     total_amount: breakdown.total,
     paid_amount: breakdown.paid,
     due_amount: breakdown.due,

@@ -404,7 +404,22 @@
         <div class="panel">
           <div class="panel-head">
             <h2>সদস্য ও মুসল্লি তালিকা</h2>
-            <input class="search-inp" id="memberSearch" placeholder="নাম, মোবাইল বা কোড খুঁজুন...">
+            <div class="btn-row">
+              <select id="memberGroupFilter" style="width:auto">
+                <option value="">সব গ্রুপ</option>
+                <option>সাধারণ সদস্য</option>
+                <option>মাসিক চাঁদাদাতা</option>
+                <option>আজীবন সদস্য</option>
+                <option>মুসল্লি</option>
+              </select>
+              <select id="memberStatusFilter" style="width:auto">
+                <option value="">সব অবস্থা</option>
+                <option>সক্রিয়</option>
+                <option>নিষ্ক্রিয়</option>
+              </select>
+              <input class="search-inp" id="memberSearch" placeholder="নাম, মোবাইল বা কোড খুঁজুন...">
+              <button class="primary" type="button" id="printMembersListBtn">🖨 তালিকা প্রিন্ট / PDF</button>
+            </div>
           </div>
           <div class="table-wrap">
             <table>
@@ -412,6 +427,72 @@
                 <tr><th>কোড</th><th>নাম</th><th>মোবাইল</th><th>গ্রুপ</th><th>মাসিক চাঁদা</th><th>অবস্থা</th><th>কার্যক্রম</th></tr>
               </thead>
               <tbody id="memberRows"></tbody>
+            </table>
+          </div>
+        </div>
+
+        <!-- Musalli Payment History -->
+        <div class="panel" id="musalliHistoryPanel">
+          <div class="panel-head">
+            <h2>মুসল্লিদের টাকা জমা দানের হিস্টোরি</h2>
+            <button class="primary" type="button" id="printHistoryBtn">🖨 হিস্টোরি প্রিন্ট / PDF</button>
+          </div>
+          <div class="filter-bar">
+            <select id="historyMemberSelect">
+              <option value="">-- নিবন্ধিত সদস্য নির্বাচন করুন --</option>
+            </select>
+            <input id="historySearchInput" placeholder="অথবা যেকোনো মুসল্লি/দাতার নাম বা মোবাইল লিখুন...">
+            <button class="primary" type="button" id="checkHistoryBtn" style="flex:0 0 auto">হিস্টোরি দেখুন</button>
+          </div>
+          <div class="ledger-summary hidden" id="historySummary"></div>
+          <div class="table-wrap">
+            <table>
+              <thead>
+                <tr><th>তারিখ</th><th>ইনভয়েস নং</th><th>ধরন</th><th>খাত / বিবরণ</th><th>মোট</th><th>জমা</th><th>বকেয়া</th><th>স্ট্যাটাস</th><th>রসিদ</th></tr>
+              </thead>
+              <tbody id="historyRows">
+                <tr><td colspan="9" class="muted">উপরে সদস্য নির্বাচন করে বা মুসল্লির নাম লিখে "হিস্টোরি দেখুন" ক্লিক করুন।</td></tr>
+              </tbody>
+            </table>
+          </div>
+        </div>
+
+        <!-- Due List Builder -->
+        <div class="panel" id="dueListPanel">
+          <div class="panel-head">
+            <h2>বাকি লিস্ট তৈরি (মাসিক চাঁদা ও বকেয়া ইনভয়েস)</h2>
+            <button class="primary" type="button" id="printDueListBtn">🖨 বাকি লিস্ট প্রিন্ট / PDF</button>
+          </div>
+          <div class="filter-bar">
+            <input id="dueMonthInput" list="dueMonthSuggestions" placeholder="মাস লিখুন (যেমন: ডিসেম্বর ২০২৬)">
+            <datalist id="dueMonthSuggestions">
+              <option value="জানুয়ারি ২০২৬"></option>
+              <option value="ফেব্রুয়ারি ২০২৬"></option>
+              <option value="মার্চ ২০২৬"></option>
+              <option value="এপ্রিল ২০২৬"></option>
+              <option value="মে ২০২৬"></option>
+              <option value="জুন ২০২৬"></option>
+              <option value="জুলাই ২০২৬"></option>
+              <option value="আগস্ট ২০২৬"></option>
+              <option value="সেপ্টেম্বর ২০২৬"></option>
+              <option value="অক্টোবর ২০২৬"></option>
+              <option value="নভেম্বর ২০২৬"></option>
+              <option value="ডিসেম্বর ২০২৬"></option>
+            </datalist>
+            <select id="dueModeSelect">
+              <option value="all">সকল বাকি (মাসিক চাঁদা + বকেয়া ইনভয়েস)</option>
+              <option value="monthly">শুধু নির্বাচিত মাসের অনাদায়ী চাঁদা</option>
+              <option value="invoices">শুধু বকেয়া ইনভয়েস (Unpaid / Partial)</option>
+            </select>
+            <button class="primary" type="button" id="generateDueListBtn" style="flex:0 0 auto">বাকি লিস্ট তৈরি করুন</button>
+          </div>
+          <div class="ledger-summary" id="dueSummary"></div>
+          <div class="table-wrap">
+            <table>
+              <thead>
+                <tr><th>ক্রম</th><th>নাম / কোড</th><th>মোবাইল</th><th>বাকির বিবরণ / মাস</th><th>মোট</th><th>পরিশোধিত</th><th>বাকি পরিমাণ</th><th>কার্যক্রম</th></tr>
+              </thead>
+              <tbody id="dueRows"></tbody>
             </table>
           </div>
         </div>

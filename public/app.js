@@ -283,11 +283,27 @@ async function submitSettingsForm(formEl, successMsg) {
   }
 }
 
-// --- 3. Members ---
+// --- 3. Members, Musalli History & Due List ---
+function getDefaultMonthLabel() {
+  const now = new Date();
+  return now.toLocaleDateString("bn-BD", { month: "long", year: "numeric" });
+}
+
+function normalizePhone(p) {
+  return String(p || "").replace(/\D/g, "").slice(-10);
+}
+
 async function loadMembers() {
   try {
-    const rows = await api("/members");
+    const [rows, invoices, transactions] = await Promise.all([
+      api("/members"),
+      api("/invoices"),
+      api("/transactions")
+    ]);
     cacheData.members = rows;
+    cacheData.invoices = invoices;
+    cacheData.transactions = transactions;
+
     renderMembersTable();
 
     const sel = $("#feeMemberSelect");
@@ -297,16 +313,44 @@ async function loadMembers() {
     if (rows[0]) {
       $("#memberFeeForm [name=total_amount]").value = rows[0].monthly_fee || 500;
     }
+
+    const histSel = $("#historyMemberSelect");
+    const prevHist = histSel.value;
+    histSel.innerHTML = `<option value="">-- নিবন্ধিত সদস্য নির্বাচন করুন --</option>` +
+      rows.map((m) => `<option value="${esc(m.id)}">${esc(m.name)} (${esc(m.phone || m.member_code)})</option>`).join("");
+    if (prevHist && rows.some((m) => String(m.id) === String(prevHist))) {
+      histSel.value = prevHist;
+    }
+
+    if (!$("#dueMonthInput").value) {
+      $("#dueMonthInput").value = getDefaultMonthLabel();
+    }
+    if (!$("#memberFeeForm [name=month]").value) {
+      $("#memberFeeForm [name=month]").value = $("#dueMonthInput").value;
+    }
+
+    renderDueList();
+    if ($("#historyMemberSelect").value || $("#historySearchInput").value.trim()) {
+      renderMusalliHistory();
+    }
   } catch (e) {
     toast(e.message, true);
   }
 }
 
-function renderMembersTable() {
+function getFilteredMembers() {
   const q = ($("#memberSearch").value || "").toLowerCase();
-  const rows = cacheData.members.filter((m) =>
-    `${m.member_code} ${m.name} ${m.phone} ${m.group}`.toLowerCase().includes(q)
-  );
+  const grp = $("#memberGroupFilter").value;
+  const st = $("#memberStatusFilter").value;
+  return cacheData.members.filter((m) => {
+    if (grp && m.group !== grp) return false;
+    if (st && m.status !== st) return false;
+    return `${m.member_code} ${m.name} ${m.phone} ${m.group} ${m.address}`.toLowerCase().includes(q);
+  });
+}
+
+function renderMembersTable() {
+  const rows = getFilteredMembers();
   $("#memberRows").innerHTML = rows.map((m) => `
     <tr>
       <td>${esc(m.member_code)}</td>
@@ -316,6 +360,7 @@ function renderMembersTable() {
       <td>${money(m.monthly_fee)}</td>
       <td><span class="badge ${esc(m.status)}">${esc(m.status)}</span></td>
       <td class="btn-row">
+        <button class="mini-btn" onclick="viewMemberHistory('${esc(m.id)}')">হিস্টোরি</button>
         <button class="mini-btn" onclick="editMember('${esc(m.id)}')">সম্পাদনা</button>
         <button class="danger-btn" onclick="deleteRecord('/members','${esc(m.id)}',loadMembers)">মুছুন</button>
       </td>
@@ -330,6 +375,313 @@ window.editMember = (id) => {
   $("#memberCancelEdit").classList.remove("hidden");
   window.scrollTo({ top: 0, behavior: "smooth" });
 };
+
+window.viewMemberHistory = (id) => {
+  $("#historyMemberSelect").value = id;
+  $("#historySearchInput").value = "";
+  renderMusalliHistory();
+  $("#musalliHistoryPanel").scrollIntoView({ behavior: "smooth", block: "start" });
+};
+
+function getMusalliHistoryData() {
+  const memberId = $("#historyMemberSelect").value;
+  const query = ($("#historySearchInput").value || "").trim().toLowerCase();
+  const member = memberId ? cacheData.members.find((m) => String(m.id) === String(memberId)) : null;
+
+  if (!member && !query) return { title: "", rows: [], total: 0, paid: 0, due: 0 };
+
+  const txMatchedInvoiceNos = new Set(
+    cacheData.transactions
+      .filter((t) => member && String(t.reference_id) === String(member.id))
+      .map((t) => t.invoice_no)
+  );
+
+  const mPhone = member ? normalizePhone(member.phone) : "";
+  const mName = member ? member.name.trim().toLowerCase() : "";
+
+  const matched = cacheData.invoices.filter((inv) => {
+    if (inv.tx_type === "ব্যয়") return false;
+    if (member) {
+      if (String(inv.reference_id) === String(member.id)) return true;
+      if (txMatchedInvoiceNos.has(inv.invoice_no)) return true;
+      if (mPhone && normalizePhone(inv.phone) === mPhone) return true;
+      if (mName && String(inv.person || "").trim().toLowerCase() === mName) return true;
+      return false;
+    }
+    const hay = `${inv.person} ${inv.phone} ${inv.invoice_no} ${inv.category} ${inv.note}`.toLowerCase();
+    return hay.includes(query);
+  });
+
+  matched.sort((a, b) => String(b.date || b.created_at).localeCompare(String(a.date || a.created_at)));
+
+  const total = matched.reduce((s, r) => s + (Number(r.total_amount) || 0), 0);
+  const paid = matched.reduce((s, r) => s + (Number(r.paid_amount) || 0), 0);
+  const due = matched.reduce((s, r) => s + (Number(r.due_amount) || 0), 0);
+  const title = member ? `${member.name} (${member.phone || member.member_code})` : $("#historySearchInput").value.trim();
+
+  return { title, member, rows: matched, total, paid, due };
+}
+
+function renderMusalliHistory() {
+  const data = getMusalliHistoryData();
+  const sumEl = $("#historySummary");
+  if (!data.title) {
+    sumEl.classList.add("hidden");
+    $("#historyRows").innerHTML = `<tr><td colspan="9" class="muted">উপরে সদস্য নির্বাচন করে বা মুসল্লির নাম লিখে "হিস্টোরি দেখুন" ক্লিক করুন।</td></tr>`;
+    return;
+  }
+
+  sumEl.classList.remove("hidden");
+  sumEl.innerHTML = `
+    <span>মুসল্লি/দাতা: <b>${esc(data.title)}</b></span>
+    <span>মোট রসিদ: <b>${bnNum(data.rows.length)}টি</b></span>
+    <span>মোট বিল: <b>${money(data.total)}</b></span>
+    <span>মোট জমা: <b style="color:#15803d">${money(data.paid)}</b></span>
+    <span>মোট বাকি: <b style="color:#b91c1c">${money(data.due)}</b></span>
+  `;
+
+  $("#historyRows").innerHTML = data.rows.map((inv) => `
+    <tr>
+      <td>${formatDateBn(inv.date || inv.created_at)}</td>
+      <td><span class="inv-no-pill">${esc(inv.invoice_no)}</span></td>
+      <td>${esc(inv.invoice_type)}</td>
+      <td>${esc(inv.category)}${inv.note ? `<br><small class="muted">${esc(inv.note)}</small>` : ""}</td>
+      <td>${money(inv.total_amount)}</td>
+      <td style="color:#15803d;font-weight:700">${money(inv.paid_amount)}</td>
+      <td style="color:#b91c1c;font-weight:700">${money(inv.due_amount)}</td>
+      <td><span class="badge ${esc(inv.status)}">${esc(inv.status)}</span></td>
+      <td class="btn-row">
+        <button class="mini-btn" onclick="openInvoiceById('${esc(inv.id)}')">রসিদ</button>
+        ${Number(inv.due_amount) > 0 ? `<button class="mini-btn" onclick="payDueInvoice('${esc(inv.id)}')">পরিশোধ</button>` : ""}
+      </td>
+    </tr>
+  `).join("") || `<tr><td colspan="9">এই নামে কোনো টাকা জমা দানের হিস্টোরি পাওয়া যায়নি।</td></tr>`;
+}
+
+function getDueListData() {
+  const monthLabel = ($("#dueMonthInput").value || getDefaultMonthLabel()).trim();
+  const mode = $("#dueModeSelect").value || "all";
+  const items = [];
+
+  if (mode === "all" || mode === "monthly") {
+    const activeMembers = cacheData.members.filter((m) => m.status !== "নিষ্ক্রিয়" && Number(m.monthly_fee) > 0);
+    const monthLower = monthLabel.toLowerCase();
+
+    for (const m of activeMembers) {
+      const mPhone = normalizePhone(m.phone);
+      const mName = m.name.trim().toLowerCase();
+      const monthInvoices = cacheData.invoices.filter((inv) => {
+        if (inv.invoice_type !== "সদস্য চাঁদার রসিদ") return false;
+        const belongsToMember =
+          String(inv.reference_id) === String(m.id) ||
+          (mPhone && normalizePhone(inv.phone) === mPhone) ||
+          (mName && String(inv.person || "").trim().toLowerCase() === mName);
+        if (!belongsToMember) return false;
+        return `${inv.category} ${inv.note}`.toLowerCase().includes(monthLower);
+      });
+
+      const fee = Number(m.monthly_fee) || 0;
+      const paidForMonth = monthInvoices.reduce((s, i) => s + (Number(i.paid_amount) || 0), 0);
+      const dueForMonth = Math.max(0, fee - paidForMonth);
+
+      if (dueForMonth > 0 && monthInvoices.length === 0) {
+        items.push({
+          kind: "monthly",
+          memberId: m.id,
+          name: m.name,
+          code: m.member_code,
+          phone: m.phone,
+          label: `মাসিক চাঁদা (${monthLabel})`,
+          total: fee,
+          paid: paidForMonth,
+          due: dueForMonth
+        });
+      }
+    }
+  }
+
+  if (mode === "all" || mode === "invoices") {
+    const dueInvoices = cacheData.invoices.filter((inv) => Number(inv.due_amount) > 0);
+    for (const inv of dueInvoices) {
+      items.push({
+        kind: "invoice",
+        invoiceId: inv.id,
+        invoiceNo: inv.invoice_no,
+        name: inv.person,
+        code: inv.invoice_no,
+        phone: inv.phone || "-",
+        label: `${inv.invoice_type} — ${inv.category}`,
+        total: Number(inv.total_amount) || 0,
+        paid: Number(inv.paid_amount) || 0,
+        due: Number(inv.due_amount) || 0
+      });
+    }
+  }
+
+  const totalDue = items.reduce((s, i) => s + i.due, 0);
+  return { monthLabel, mode, items, totalDue };
+}
+
+function renderDueList() {
+  const data = getDueListData();
+  $("#dueSummary").innerHTML = `
+    <span>মাস: <b>${esc(data.monthLabel)}</b></span>
+    <span>মোট বাকি তালিকা: <b>${bnNum(data.items.length)}টি</b></span>
+    <span>সর্বমোট বাকি: <b style="color:#b91c1c">${money(data.totalDue)}</b></span>
+  `;
+
+  $("#dueRows").innerHTML = data.items.map((item, idx) => `
+    <tr>
+      <td>${bnNum(idx + 1)}</td>
+      <td><b>${esc(item.name)}</b><br><small class="muted">${esc(item.code || "")}</small></td>
+      <td>${esc(item.phone || "-")}</td>
+      <td>${esc(item.label)}</td>
+      <td>${money(item.total)}</td>
+      <td style="color:#15803d">${money(item.paid)}</td>
+      <td style="color:#b91c1c;font-weight:700">${money(item.due)}</td>
+      <td class="btn-row">
+        ${item.kind === "monthly"
+          ? `<button class="mini-btn" onclick="collectMemberDue('${esc(item.memberId)}', ${item.due}, '${esc(data.monthLabel)}')">চাঁদা নিন</button>
+             <button class="mini-btn" onclick="viewMemberHistory('${esc(item.memberId)}')">হিস্টোরি</button>`
+          : `<button class="mini-btn" onclick="payDueInvoice('${esc(item.invoiceId)}')">পরিশোধ</button>
+             <button class="mini-btn" onclick="openInvoiceById('${esc(item.invoiceId)}')">রসিদ</button>`}
+      </td>
+    </tr>
+  `).join("") || `<tr><td colspan="8">এই ফিল্টারে কোনো বাকি পাওয়া যায়নি। আলহামদুলিল্লাহ!</td></tr>`;
+}
+
+window.collectMemberDue = (memberId, dueAmount, monthLabel) => {
+  const form = $("#memberFeeForm");
+  form.querySelector("[name=member_id]").value = memberId;
+  form.querySelector("[name=month]").value = monthLabel;
+  form.querySelector("[name=total_amount]").value = dueAmount;
+  form.querySelector("[name=paid_amount]").value = dueAmount;
+  form.scrollIntoView({ behavior: "smooth", block: "center" });
+  toast("ফর্মে তথ্য বসানো হয়েছে — এখন 'চাঁদা গ্রহণ ও রসিদ তৈরি' বাটনে ক্লিক করুন।");
+};
+
+function openReportPrintModal(title, subtitle, bodyHtml) {
+  activeInvoice = null;
+  const area = $("#printArea");
+  area.className = "invoice-sheet format-a4";
+  document.body.classList.remove("print-80mm");
+  $("#print80Btn").classList.add("hidden");
+  $("#modalPayDueBtn").classList.add("hidden");
+
+  area.innerHTML = `
+    <div class="inv-header">
+      <h2>☪ ${esc(appSettings.mosque_name || "ইসলামিয়া জামে মসজিদ")}</h2>
+      <p>${esc(appSettings.mosque_address || "")}</p>
+      <p>ফোন: ${esc(appSettings.mosque_phone || "")}</p>
+    </div>
+    <div class="inv-title-bar">
+      <span>${esc(title)}</span>
+      <span style="font-size:12px;font-weight:600">তারিখ: ${formatDateBn(new Date())}</span>
+    </div>
+    ${subtitle ? `<p style="margin:0 0 10px;font-size:13px;color:#334155">${subtitle}</p>` : ""}
+    ${bodyHtml}
+    <div class="inv-signs">
+      <div>প্রস্তুতকারী / আদায়কারী</div>
+      <div>কোষাধ্যক্ষ / সভাপতি</div>
+    </div>
+  `;
+  $("#invoiceModal").classList.remove("hidden");
+}
+
+function printMembersList() {
+  const rows = getFilteredMembers();
+  const totalFee = rows.reduce((s, m) => s + (Number(m.monthly_fee) || 0), 0);
+  const body = `
+    <table class="inv-table">
+      <thead>
+        <tr><th>#</th><th>কোড</th><th>নাম</th><th>মোবাইল</th><th>গ্রুপ</th><th>ঠিকানা</th><th style="text-align:right">মাসিক চাঁদা</th><th>অবস্থা</th></tr>
+      </thead>
+      <tbody>
+        ${rows.map((m, i) => `
+          <tr>
+            <td>${bnNum(i + 1)}</td>
+            <td>${esc(m.member_code)}</td>
+            <td><b>${esc(m.name)}</b></td>
+            <td>${esc(m.phone)}</td>
+            <td>${esc(m.group)}</td>
+            <td>${esc(m.address || "-")}</td>
+            <td style="text-align:right">${money(m.monthly_fee)}</td>
+            <td>${esc(m.status)}</td>
+          </tr>
+        `).join("") || `<tr><td colspan="8">কোনো সদস্য নেই।</td></tr>`}
+      </tbody>
+    </table>
+    <div class="inv-totals">
+      <div class="row"><span>মোট সদস্য:</span><b>${bnNum(rows.length)} জন</b></div>
+      <div class="row"><span>মোট মাসিক নির্ধারিত চাঁদা:</span><b>${money(totalFee)}</b></div>
+    </div>
+  `;
+  openReportPrintModal("সদস্য ও মুসল্লি তালিকা", "", body);
+}
+
+function printMusalliHistory() {
+  const data = getMusalliHistoryData();
+  if (!data.title) return toast("আগে একজন সদস্য বা মুসল্লি নির্বাচন করুন।", true);
+  const body = `
+    <table class="inv-table">
+      <thead>
+        <tr><th>#</th><th>তারিখ</th><th>ইনভয়েস নং</th><th>ধরন</th><th>খাত / বিবরণ</th><th style="text-align:right">মোট</th><th style="text-align:right">জমা</th><th style="text-align:right">বকেয়া</th><th>স্ট্যাটাস</th></tr>
+      </thead>
+      <tbody>
+        ${data.rows.map((inv, i) => `
+          <tr>
+            <td>${bnNum(i + 1)}</td>
+            <td>${formatDateBn(inv.date || inv.created_at)}</td>
+            <td>${esc(inv.invoice_no)}</td>
+            <td>${esc(inv.invoice_type)}</td>
+            <td>${esc(inv.category)}</td>
+            <td style="text-align:right">${money(inv.total_amount)}</td>
+            <td style="text-align:right">${money(inv.paid_amount)}</td>
+            <td style="text-align:right">${money(inv.due_amount)}</td>
+            <td>${esc(inv.status)}</td>
+          </tr>
+        `).join("") || `<tr><td colspan="9">কোনো হিস্টোরি নেই।</td></tr>`}
+      </tbody>
+    </table>
+    <div class="inv-totals">
+      <div class="row"><span>মোট রসিদ:</span><b>${bnNum(data.rows.length)} টি</b></div>
+      <div class="row"><span>মোট বিল:</span><b>${money(data.total)}</b></div>
+      <div class="row"><span>মোট জমা:</span><b>${money(data.paid)}</b></div>
+      <div class="row"><span>মোট বাকি:</span><b>${money(data.due)}</b></div>
+    </div>
+  `;
+  openReportPrintModal("টাকা জমা দানের হিস্টোরি", `মুসল্লি / দাতা: <b>${esc(data.title)}</b>`, body);
+}
+
+function printDueList() {
+  const data = getDueListData();
+  const body = `
+    <table class="inv-table">
+      <thead>
+        <tr><th>#</th><th>নাম / কোড</th><th>মোবাইল</th><th>বিবরণ / মাস</th><th style="text-align:right">মোট</th><th style="text-align:right">জমা</th><th style="text-align:right">বাকি</th><th>আদায়ের টিক</th></tr>
+      </thead>
+      <tbody>
+        ${data.items.map((item, i) => `
+          <tr>
+            <td>${bnNum(i + 1)}</td>
+            <td><b>${esc(item.name)}</b><br><small>${esc(item.code || "")}</small></td>
+            <td>${esc(item.phone || "-")}</td>
+            <td>${esc(item.label)}</td>
+            <td style="text-align:right">${money(item.total)}</td>
+            <td style="text-align:right">${money(item.paid)}</td>
+            <td style="text-align:right"><b>${money(item.due)}</b></td>
+            <td></td>
+          </tr>
+        `).join("") || `<tr><td colspan="8">কোনো বাকি নেই।</td></tr>`}
+      </tbody>
+    </table>
+    <div class="inv-totals">
+      <div class="row"><span>মোট বকেয়া এন্ট্রি:</span><b>${bnNum(data.items.length)} টি</b></div>
+      <div class="row"><span>সর্বমোট বাকি:</span><b>${money(data.totalDue)}</b></div>
+    </div>
+  `;
+  openReportPrintModal("মসজিদ বাকি লিস্ট", `হিসাবের মাস: <b>${esc(data.monthLabel)}</b>`, body);
+}
 
 // --- 4. Staff ---
 async function loadStaff() {
@@ -581,13 +933,13 @@ function openInvoiceModal(inv) {
   activeInvoice = inv;
   const defFormat = appSettings.default_print_format === "80mm" ? "80mm" : "A4";
   renderInvoiceSheet(inv, defFormat);
+  $("#print80Btn").classList.remove("hidden");
   $("#modalPayDueBtn").classList.toggle("hidden", !(Number(inv.due_amount) > 0));
   $("#invoiceModal").classList.remove("hidden");
 }
 
 function triggerPrint(format) {
-  if (!activeInvoice) return;
-  renderInvoiceSheet(activeInvoice, format);
+  if (activeInvoice) renderInvoiceSheet(activeInvoice, format);
   document.body.classList.add("printing-invoice");
   window.print();
   setTimeout(() => document.body.classList.remove("printing-invoice"), 400);
@@ -608,6 +960,7 @@ window.payDueInvoice = async (id) => {
       openInvoiceModal(updated);
     }
     loadInvoices();
+    if (!$("#page-members").classList.contains("hidden")) loadMembers();
   } catch (e) {
     toast(e.message, true);
   }
@@ -873,6 +1226,23 @@ $("#memberCancelEdit").onclick = () => {
   $("#memberCancelEdit").classList.add("hidden");
 };
 $("#memberSearch").addEventListener("input", renderMembersTable);
+$("#memberGroupFilter").addEventListener("change", renderMembersTable);
+$("#memberStatusFilter").addEventListener("change", renderMembersTable);
+$("#printMembersListBtn").onclick = printMembersList;
+
+$("#historyMemberSelect").addEventListener("change", () => {
+  if ($("#historyMemberSelect").value) $("#historySearchInput").value = "";
+  renderMusalliHistory();
+});
+$("#checkHistoryBtn").onclick = renderMusalliHistory;
+$("#historySearchInput").addEventListener("keydown", (e) => {
+  if (e.key === "Enter") { e.preventDefault(); $("#historyMemberSelect").value = ""; renderMusalliHistory(); }
+});
+$("#printHistoryBtn").onclick = printMusalliHistory;
+
+$("#generateDueListBtn").onclick = renderDueList;
+$("#dueModeSelect").addEventListener("change", renderDueList);
+$("#printDueListBtn").onclick = printDueList;
 
 $("#feeMemberSelect").addEventListener("change", (e) => {
   const fee = e.target.selectedOptions[0]?.dataset.fee;
@@ -886,6 +1256,7 @@ $("#memberFeeForm").addEventListener("submit", async (e) => {
     const res = await api(`/members/${data.member_id}/pay-fee`, { method: "POST", body: JSON.stringify(data) });
     e.target.reset();
     toast("সদস্য চাঁদার রসিদ তৈরি হয়েছে!");
+    loadMembers();
     openInvoiceModal(res.invoice);
   } catch (err) { toast(err.message, true); }
 });
