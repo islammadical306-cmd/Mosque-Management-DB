@@ -425,7 +425,8 @@ app.post("/api/members/:id/add-due", requireLogin, requireRole("Administrator", 
   if (!member) return res.status(404).json({ error: "সদস্য খুঁজে পাওয়া যায়নি।" });
 
   const dueAmount = parseAmount(req.body.amount, false);
-  const months = clean(req.body.months, 160) || "বকেয়া মাস";
+  const mCount = Math.max(1, Number(req.body.month_count || 1));
+  const months = clean(req.body.months, 160) || `${mCount.toLocaleString("bn-BD")} মাসের বকেয়া`;
   const result = await recordFinancialEntry({
     date: req.body.date,
     txType: "আয়",
