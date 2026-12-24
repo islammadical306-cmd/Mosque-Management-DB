@@ -1232,37 +1232,75 @@ function printCategoryList() {
 function printMembersList() {
   const rows = getFilteredMembers();
   const totalFee = rows.reduce((s, m) => s + (Number(m.monthly_fee) || 0), 0);
+  let totalPaidSum = 0;
+  let totalDueSum = 0;
+
+  const grpF = $("#memberGroupFilter").value;
+  const catF = $("#memberCategoryFilter").value;
+  const stF = $("#memberStatusFilter").value;
+  const qF = ($("#memberSearch").value || "").trim();
+  const filterNotes = [
+    grpF ? `গ্রুপ: <b>${esc(grpF)}</b>` : "",
+    catF ? `ক্যাটাগরি: <b>${esc(catF)}</b>` : "",
+    stF ? `অবস্থা: <b>${esc(stF)}</b>` : "",
+    qF ? `অনুসন্ধান: <b>${esc(qF)}</b>` : ""
+  ].filter(Boolean).join(" | ");
+
   const body = `
-    <table class="inv-table">
-      <thead>
-        <tr><th>#</th><th>কোড</th><th>নাম</th><th>মোবাইল</th><th>গ্রুপ</th><th>দানের ক্যাটাগরি</th><th>ঠিকানা</th><th style="text-align:right">মাসিক চাঁদা</th><th>অবস্থা</th></tr>
-      </thead>
-      <tbody>
-        ${rows.map((m, i) => {
-          const dueInfo = getMemberDueSummary(m);
-          const paidTag = getMemberPaidBadge(m, dueInfo);
-          return `
-            <tr>
-              <td>${bnNum(i + 1)}</td>
-              <td>${esc(m.member_code)}</td>
-              <td><b>${esc(m.name)}</b></td>
-              <td>${esc(m.phone)}</td>
-              <td>${esc(m.group)}</td>
-              <td>${esc(m.donation_category || "টাকা")}</td>
-              <td>${esc(m.address || "-")}</td>
-              <td style="text-align:right">${money(m.monthly_fee)}${paidTag}</td>
-              <td>${esc(m.status)}</td>
-            </tr>
-          `;
-        }).join("") || `<tr><td colspan="9">কোনো সদস্য নেই।</td></tr>`}
-      </tbody>
-    </table>
+    <div style="overflow-x:auto">
+      <table class="inv-table">
+        <thead>
+          <tr>
+            <th>#</th>
+            <th>কোড</th>
+            <th>নাম</th>
+            <th>মোবাইল</th>
+            <th>গ্রুপ</th>
+            <th>ক্যাটাগরি</th>
+            <th>ঠিকানা</th>
+            <th style="text-align:right">মাসিক চাঁদা</th>
+            <th style="text-align:right">মোট পরিশোধিত</th>
+            <th style="text-align:right">মোট বকেয়া</th>
+            <th>অবস্থা</th>
+            <th>মন্তব্য</th>
+          </tr>
+        </thead>
+        <tbody>
+          ${rows.map((m, i) => {
+            const dueInfo = getMemberDueSummary(m);
+            const paidTag = getMemberPaidBadge(m, dueInfo);
+            const memberPaid = getMemberInvoices(m).reduce((s, inv) => s + (Number(inv.paid_amount) || 0), 0);
+            totalPaidSum += memberPaid;
+            totalDueSum += dueInfo.totalDue;
+            return `
+              <tr>
+                <td>${bnNum(i + 1)}</td>
+                <td>${esc(m.member_code)}</td>
+                <td><b>${esc(m.name)}</b></td>
+                <td>${esc(m.phone)}</td>
+                <td>${esc(m.group)}</td>
+                <td>${esc(m.donation_category || "টাকা")}</td>
+                <td>${esc(m.address || "-")}</td>
+                <td style="text-align:right">${money(m.monthly_fee)}${paidTag}</td>
+                <td style="text-align:right;color:#15803d;font-weight:700">${money(memberPaid)}</td>
+                <td style="text-align:right;color:${dueInfo.totalDue > 0 ? "#b91c1c" : "#15803d"};font-weight:700">${money(dueInfo.totalDue)}</td>
+                <td>${esc(m.status)}</td>
+                <td>${esc(m.notes || "-")}</td>
+              </tr>
+            `;
+          }).join("") || `<tr><td colspan="12">কোনো সদস্য নেই।</td></tr>`}
+        </tbody>
+      </table>
+    </div>
     <div class="inv-totals">
       <div class="row"><span>মোট সদস্য:</span><b>${bnNum(rows.length)} জন</b></div>
+      <div class="row"><span>সক্রিয় সদস্য:</span><b>${bnNum(rows.filter((m) => m.status !== "নিষ্ক্রিয়").length)} জন</b></div>
       <div class="row"><span>মোট মাসিক নির্ধারিত চাঁদা:</span><b>${money(totalFee)}</b></div>
+      <div class="row"><span>সর্বমোট পরিশোধিত:</span><b style="color:#15803d">${money(totalPaidSum)}</b></div>
+      <div class="row"><span>সর্বমোট বকেয়া:</span><b style="color:#b91c1c">${money(totalDueSum)}</b></div>
     </div>
   `;
-  openReportPrintModal("সদস্য ও মুসল্লি তালিকা", "", body);
+  openReportPrintModal("সদস্য ও মুসল্লিদের পূর্ণাঙ্গ তালিকা", filterNotes || "সকল নিবন্ধিত সদস্য ও মুসল্লির বিস্তারিত তথ্য", body);
 }
 
 function printMusalliHistory() {
