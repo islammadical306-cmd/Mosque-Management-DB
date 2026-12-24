@@ -297,6 +297,7 @@ function switchMemberTab(tab) {
     p.classList.toggle("hidden", p.id !== `memTab-${tab}`);
   });
   if (tab === "due") renderDueList();
+  if (tab === "category") renderDonationCategoryPanel();
   if (tab === "history" && ($("#historyMemberSelect").value || $("#historySearchInput").value.trim())) {
     renderMusalliHistory();
   }
@@ -389,6 +390,7 @@ async function loadMembers() {
     }
 
     renderDueList();
+    renderDonationCategoryPanel();
     if ($("#historyMemberSelect").value || $("#historySearchInput").value.trim()) {
       renderMusalliHistory();
     }
@@ -397,14 +399,70 @@ async function loadMembers() {
   }
 }
 
+let activeDonationCategory = "";
+
+function renderDonationCategoryPanel() {
+  const grid = $("#categoryCardsGrid");
+  const tbody = $("#categoryMemberRows");
+  if (!grid || !tbody) return;
+
+  const cats = [
+    { key: "টাকা", label: "টাকা", icon: "💵", cls: "kpi-green" },
+    { key: "ধান", label: "ধান", icon: "🌾", cls: "kpi-orange" },
+    { key: "অন্যান্য", label: "অন্যান্য", icon: "📦", cls: "kpi-blue" }
+  ];
+
+  grid.innerHTML = cats.map((c) => {
+    const count = cacheData.members.filter((m) => (m.donation_category || "টাকা") === c.key).length;
+    const isSelected = activeDonationCategory === c.key;
+    return `
+      <article class="kpi-card ${c.cls}" style="cursor:pointer;outline:${isSelected ? "2px solid #0b5d40" : "none"}" onclick="selectDonationCategoryCard('${c.key}')">
+        <div class="kpi-icon-plain" style="font-size:30px">${c.icon}</div>
+        <div class="kpi-body">
+          <b>${bnNum(count)} জন</b>
+          <span>${c.label} দাতা</span>
+          <button class="link-btn" type="button">${isSelected ? "সবগুলো দেখুন" : "তালিকা দেখুন →"}</button>
+        </div>
+      </article>
+    `;
+  }).join("");
+
+  const filtered = activeDonationCategory
+    ? cacheData.members.filter((m) => (m.donation_category || "টাকা") === activeDonationCategory)
+    : cacheData.members;
+
+  tbody.innerHTML = filtered.map((m) => `
+    <tr>
+      <td>${esc(m.member_code)}</td>
+      <td><b>${esc(m.name)}</b></td>
+      <td>${esc(m.phone)}</td>
+      <td><span class="badge সক্রিয়">${esc(m.donation_category || "টাকা")}</span></td>
+      <td>${esc(m.group)}</td>
+      <td>${money(m.monthly_fee)}</td>
+      <td><span class="badge ${esc(m.status)}">${esc(m.status)}</span></td>
+      <td class="btn-row">
+        <button class="mini-btn" onclick="openCollectModal('${esc(m.id)}')">💰 আদায়</button>
+        <button class="mini-btn" onclick="editMember('${esc(m.id)}')">এডিট</button>
+      </td>
+    </tr>
+  `).join("") || `<tr><td colspan="8">এই ক্যাটাগরিতে কোনো সদস্য নেই।</td></tr>`;
+}
+
+window.selectDonationCategoryCard = (cat) => {
+  activeDonationCategory = activeDonationCategory === cat ? "" : cat;
+  renderDonationCategoryPanel();
+};
+
 function getFilteredMembers() {
   const q = ($("#memberSearch").value || "").toLowerCase();
   const grp = $("#memberGroupFilter").value;
+  const cat = $("#memberCategoryFilter").value;
   const st = $("#memberStatusFilter").value;
   return cacheData.members.filter((m) => {
     if (grp && m.group !== grp) return false;
+    if (cat && (m.donation_category || "টাকা") !== cat) return false;
     if (st && m.status !== st) return false;
-    return `${m.member_code} ${m.name} ${m.phone} ${m.group} ${m.address}`.toLowerCase().includes(q);
+    return `${m.member_code} ${m.name} ${m.phone} ${m.group} ${m.donation_category || "টাকা"} ${m.address}`.toLowerCase().includes(q);
   });
 }
 
@@ -412,6 +470,7 @@ function renderMembersTable() {
   const rows = getFilteredMembers();
   $("#memberRows").innerHTML = rows.map((m) => {
     const dueInfo = getMemberDueSummary(m);
+    const cat = m.donation_category || "টাকা";
     return `
       <tr>
         <td>${esc(m.member_code)}</td>
@@ -423,6 +482,7 @@ function renderMembersTable() {
         </td>
         <td>${esc(m.phone)}</td>
         <td>${esc(m.group)}</td>
+        <td><span class="badge সক্রিয়">${esc(cat)}</span></td>
         <td>${money(m.monthly_fee)}</td>
         <td><b style="color:${dueInfo.totalDue > 0 ? "#b91c1c" : "#15803d"}">${money(dueInfo.totalDue)}</b></td>
         <td><span class="badge ${esc(m.status)}">${esc(m.status)}</span></td>
@@ -434,13 +494,13 @@ function renderMembersTable() {
         </td>
       </tr>
     `;
-  }).join("") || `<tr><td colspan="8">কোনো সদস্য পাওয়া যায়নি।</td></tr>`;
+  }).join("") || `<tr><td colspan="9">কোনো সদস্য পাওয়া যায়নি।</td></tr>`;
 }
 
 window.editMember = (id) => {
   const m = cacheData.members.find((x) => String(x.id) === String(id));
   if (!m) return;
-  fillForm($("#editMemberForm"), m);
+  fillForm($("#editMemberForm"), { donation_category: "টাকা", ...m });
   $("#editMemberModal").classList.remove("hidden");
 };
 
@@ -882,7 +942,7 @@ function printMembersList() {
   const body = `
     <table class="inv-table">
       <thead>
-        <tr><th>#</th><th>কোড</th><th>নাম</th><th>মোবাইল</th><th>গ্রুপ</th><th>ঠিকানা</th><th style="text-align:right">মাসিক চাঁদা</th><th>অবস্থা</th></tr>
+        <tr><th>#</th><th>কোড</th><th>নাম</th><th>মোবাইল</th><th>গ্রুপ</th><th>দানের ক্যাটাগরি</th><th>ঠিকানা</th><th style="text-align:right">মাসিক চাঁদা</th><th>অবস্থা</th></tr>
       </thead>
       <tbody>
         ${rows.map((m, i) => `
@@ -892,11 +952,12 @@ function printMembersList() {
             <td><b>${esc(m.name)}</b></td>
             <td>${esc(m.phone)}</td>
             <td>${esc(m.group)}</td>
+            <td>${esc(m.donation_category || "টাকা")}</td>
             <td>${esc(m.address || "-")}</td>
             <td style="text-align:right">${money(m.monthly_fee)}</td>
             <td>${esc(m.status)}</td>
           </tr>
-        `).join("") || `<tr><td colspan="8">কোনো সদস্য নেই।</td></tr>`}
+        `).join("") || `<tr><td colspan="9">কোনো সদস্য নেই।</td></tr>`}
       </tbody>
     </table>
     <div class="inv-totals">
@@ -1544,6 +1605,7 @@ $("#addDueForm").addEventListener("submit", async (e) => {
 
 $("#memberSearch").addEventListener("input", renderMembersTable);
 $("#memberGroupFilter").addEventListener("change", renderMembersTable);
+$("#memberCategoryFilter").addEventListener("change", renderMembersTable);
 $("#memberStatusFilter").addEventListener("change", renderMembersTable);
 $("#printMembersListBtn").onclick = printMembersList;
 $("#openBulkDueSmsFromList").onclick = openBulkDueSmsModal;

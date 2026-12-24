@@ -354,6 +354,7 @@
         <div class="subnav-bar" id="memberSubNav">
           <button class="subnav-pill active" type="button" data-mem-tab="list">📋 সদস্য ও মুসল্লি তালিকা</button>
           <button class="subnav-pill" type="button" data-mem-tab="add">➕ নতুন সদস্য ও মুসল্লি</button>
+          <button class="subnav-pill" type="button" data-mem-tab="category">🌾 দানের ক্যাটাগরি</button>
           <button class="subnav-pill" type="button" data-mem-tab="add-due">📌 মাসিক বকেয়া এন্ট্রি</button>
           <button class="subnav-pill" type="button" data-mem-tab="history">📜 জমা দানের হিস্টোরি</button>
           <button class="subnav-pill" type="button" data-mem-tab="due">⏳ বাকি লিস্ট ও পাওনা SMS</button>
@@ -371,6 +372,12 @@
                 <option>আজীবন সদস্য</option>
                 <option>মুসল্লি</option>
               </select>
+              <select id="memberCategoryFilter" style="width:auto">
+                <option value="">সব দানের ক্যাটাগরি</option>
+                <option value="টাকা">টাকা</option>
+                <option value="ধান">ধান</option>
+                <option value="অন্যান্য">অন্যান্য</option>
+              </select>
               <select id="memberStatusFilter" style="width:auto">
                 <option value="">সব অবস্থা</option>
                 <option>সক্রিয়</option>
@@ -384,7 +391,7 @@
           <div class="table-wrap">
             <table>
               <thead>
-                <tr><th>কোড</th><th>নাম (ও মেসেজ)</th><th>মোবাইল</th><th>গ্রুপ</th><th>মাসিক চাঁদা</th><th>মোট বকেয়া</th><th>অবস্থা</th><th>কার্যক্রম</th></tr>
+                <tr><th>কোড</th><th>নাম (ও মেসেজ)</th><th>মোবাইল</th><th>গ্রুপ</th><th>দানের ক্যাটাগরি</th><th>মাসিক চাঁদা</th><th>মোট বকেয়া</th><th>অবস্থা</th><th>কার্যক্রম</th></tr>
               </thead>
               <tbody id="memberRows"></tbody>
             </table>
@@ -408,7 +415,14 @@
                 <option>মুসল্লি</option>
               </select>
             </label>
-            <label>মাসিক চাঁদা (৳)<input name="monthly_fee" type="number" min="0" value="500"></label>
+            <label>দানের ক্যাটাগরি
+              <select name="donation_category" required>
+                <option value="টাকা">টাকা</option>
+                <option value="ধান">ধান</option>
+                <option value="অন্যান্য">অন্যান্য</option>
+              </select>
+            </label>
+            <label>মাসিক চাঁদা / পরিমাণ (৳)<input name="monthly_fee" type="number" min="0" value="500"></label>
             <label>ঠিকানা<input name="address" placeholder="গ্রাম / মহল্লা / বাড়ি নং"></label>
             <label>অবস্থা
               <select name="status">
@@ -417,13 +431,30 @@
               </select>
             </label>
             <label>পূর্বের মাসিক বকেয়া (৳) <small class="muted">(যদি থাকে)</small><input name="opening_due" type="number" min="0" value="0"></label>
-            <label>বকেয়া মাসসমূহ <small class="muted">(যদি বকেয়া থাকে)</small><input name="opening_due_months" placeholder="যেমন: অক্টোবর, নভেম্বর ২০২৬"></label>
+            <label class="full">বকেয়া মাসসমূহ <small class="muted">(যদি বকেয়া থাকে)</small><input name="opening_due_months" placeholder="যেমন: অক্টোবর, নভেম্বর ২০২৬"></label>
             <label class="full">মন্তব্য<input name="notes"></label>
             <div class="full btn-row">
               <button class="primary" type="submit">নতুন সদস্য সংরক্ষণ করুন</button>
               <button class="ghost" type="reset">ফর্ম খালি করুন</button>
             </div>
           </form>
+        </div>
+
+        <!-- Option 2.5: Donation Category Overview & Filter -->
+        <div class="panel mem-tab hidden" id="memTab-category">
+          <div class="panel-head">
+            <h2>দানের ক্যাটাগরি (টাকা, ধান ও অন্যান্য)</h2>
+            <button class="primary" type="button" data-mem-tab="add">➕ ক্যাটাগরি অনুযায়ী নতুন সদস্য যোগ</button>
+          </div>
+          <div class="kpi-grid" id="categoryCardsGrid" style="grid-template-columns:repeat(3,minmax(0,1fr));margin-top:0"></div>
+          <div class="table-wrap">
+            <table>
+              <thead>
+                <tr><th>কোড</th><th>নাম</th><th>মোবাইল</th><th>দানের ক্যাটাগরি</th><th>গ্রুপ</th><th>মাসিক পরিমাণ</th><th>অবস্থা</th><th>কার্যক্রম</th></tr>
+              </thead>
+              <tbody id="categoryMemberRows"></tbody>
+            </table>
+          </div>
         </div>
 
         <!-- Option 3: Monthly Previous Due Entry -->
@@ -1087,6 +1118,13 @@
             <option>মাসিক চাঁদাদাতা</option>
             <option>আজীবন সদস্য</option>
             <option>মুসল্লি</option>
+          </select>
+        </label>
+        <label>দানের ক্যাটাগরি
+          <select name="donation_category">
+            <option value="টাকা">টাকা</option>
+            <option value="ধান">ধান</option>
+            <option value="অন্যান্য">অন্যান্য</option>
           </select>
         </label>
         <label>মাসিক চাঁদা (৳)<input name="monthly_fee" type="number" min="0" required></label>

@@ -277,6 +277,7 @@ app.post("/api/members", requireLogin, requireRole("Administrator", "Secretary",
     name,
     phone,
     group: clean(req.body.group, 80) || "সাধারণ সদস্য",
+    donation_category: clean(req.body.donation_category, 60) || "টাকা",
     monthly_fee: req.body.monthly_fee ? parseAmount(req.body.monthly_fee, true) : 0,
     address: clean(req.body.address, 200),
     status: clean(req.body.status, 30) || "সক্রিয়",
@@ -339,7 +340,7 @@ app.post("/api/members/:id/add-due", requireLogin, requireRole("Administrator", 
 
 app.put("/api/members/:id", requireLogin, requireRole("Administrator", "Secretary", "Treasurer"), asyncRoute(async (req, res) => {
   const patch = {};
-  for (const k of ["name", "phone", "group", "address", "status", "notes"]) {
+  for (const k of ["name", "phone", "group", "donation_category", "address", "status", "notes"]) {
     if (req.body[k] !== undefined) patch[k] = clean(req.body[k], 200);
   }
   if (req.body.monthly_fee !== undefined) patch.monthly_fee = parseAmount(req.body.monthly_fee, true);
