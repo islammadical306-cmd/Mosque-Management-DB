@@ -367,9 +367,7 @@ function switchMemberTab(tab) {
   });
   if (tab === "due") renderDueList();
   if (tab === "category") renderDonationCategoryPanel();
-  if (tab === "history" && ($("#historyMemberSelect").value || $("#historySearchInput").value.trim())) {
-    renderMusalliHistory();
-  }
+  if (tab === "history") renderMusalliHistory();
 }
 
 function getDefaultMonthLabel() {
@@ -400,10 +398,18 @@ function formatBdWaPhone(p) {
 
 function getMemberInvoices(member) {
   const mPhone = normalizePhone(member.phone);
-  const mName = String(member.name || "").trim().toLowerCase();
+  const mName = String(member.name || "").normalize("NFC").trim().toLowerCase();
+  const mCode = String(member.member_code || "").trim().toLowerCase();
   const txMatchedInvoiceNos = new Set(
     cacheData.transactions
-      .filter((t) => String(t.reference_id) === String(member.id))
+      .filter((t) => {
+        if (t.type === "ব্যয়") return false;
+        if (String(t.reference_id) === String(member.id)) return true;
+        if (mPhone && normalizePhone(t.phone) === mPhone) return true;
+        const tp = String(t.person || "").normalize("NFC").trim().toLowerCase();
+        if (mName && (tp === mName || tp.startsWith(mName + " ("))) return true;
+        return false;
+      })
       .map((t) => t.invoice_no)
   );
   return cacheData.invoices.filter((inv) => {
@@ -411,7 +417,9 @@ function getMemberInvoices(member) {
     if (String(inv.reference_id) === String(member.id)) return true;
     if (txMatchedInvoiceNos.has(inv.invoice_no)) return true;
     if (mPhone && normalizePhone(inv.phone) === mPhone) return true;
-    if (mName && String(inv.person || "").trim().toLowerCase() === mName) return true;
+    const ip = String(inv.person || "").normalize("NFC").trim().toLowerCase();
+    if (mName && (ip === mName || ip.startsWith(mName + " ("))) return true;
+    if (mCode && String(inv.note || "").toLowerCase().includes(mCode)) return true;
     return false;
   });
 }
@@ -442,19 +450,9 @@ async function loadMembers() {
 
     renderMembersTable();
 
-    const memberOpts = rows.length
-      ? rows.map((m) => `<option value="${esc(m.id)}" data-fee="${esc(m.monthly_fee)}">${esc(m.name)} (${esc(m.phone || m.member_code)})</option>`).join("")
-      : `<option value="">আগে সদস্য যোগ করুন</option>`;
-
-    const dueSel = $("#dueEntryMemberSelect");
-    if (dueSel) {
-      dueSel.innerHTML = memberOpts;
-      updateDueEntryAutoAmount();
-    }
-
     const histSel = $("#historyMemberSelect");
     const prevHist = histSel.value;
-    histSel.innerHTML = `<option value="">-- নিবন্ধিত সদস্য নির্বাচন করুন --</option>` +
+    histSel.innerHTML = `<option value="">-- সকল সদস্য ও মুসল্লির জমা দান --</option>` +
       rows.map((m) => `<option value="${esc(m.id)}">${esc(m.name)} (${esc(m.phone || m.member_code)})</option>`).join("");
     if (prevHist && rows.some((m) => String(m.id) === String(prevHist))) {
       histSel.value = prevHist;
@@ -466,9 +464,7 @@ async function loadMembers() {
 
     renderDueList();
     renderDonationCategoryPanel();
-    if ($("#historyMemberSelect").value || $("#historySearchInput").value.trim()) {
-      renderMusalliHistory();
-    }
+    renderMusalliHistory();
   } catch (e) {
     toast(e.message, true);
   }
@@ -585,16 +581,6 @@ window.viewMemberHistory = (id) => {
   switchMemberTab("history");
   renderMusalliHistory();
 };
-
-function updateDueEntryAutoAmount() {
-  const sel = $("#dueEntryMemberSelect");
-  const countEl = $("#dueEntryMonthCount");
-  const amtEl = $("#dueEntryAmount");
-  if (!sel || !countEl || !amtEl) return;
-  const fee = Number(sel.selectedOptions[0]?.dataset.fee || 0);
-  const count = Math.max(1, Number(countEl.value || 1));
-  if (fee > 0) amtEl.value = fee * count;
-}
 
 // --- Collect Payment Popup with Auto Month Calculation ---
 let collectContext = { member: null, unpaidInvoices: [], selectedMonths: [] };
@@ -828,38 +814,45 @@ function openBulkDueSmsModal() {
 
 function getMusalliHistoryData() {
   const memberId = $("#historyMemberSelect").value;
-  const query = ($("#historySearchInput").value || "").trim().toLowerCase();
+  const query = ($("#historySearchInput").value || "").normalize("NFC").trim().toLowerCase();
   const member = memberId ? cacheData.members.find((m) => String(m.id) === String(memberId)) : null;
 
-  if (!member && !query) return { title: "", rows: [], dueLogs: [], previousDue: 0, previousDueMonths: 0, total: 0, paid: 0, due: 0 };
+  if (!member && !query) {
+    const allIncomeInvoices = cacheData.invoices
+      .filter((inv) => inv.tx_type !== "ব্যয়")
+      .sort((a, b) => String(b.created_at || b.date).localeCompare(String(a.created_at || a.date)));
+    const total = allIncomeInvoices.reduce((s, r) => s + (Number(r.total_amount) || 0), 0);
+    const paid = allIncomeInvoices.reduce((s, r) => s + (Number(r.paid_amount) || 0), 0);
+    const prevDueAll = cacheData.members.reduce((s, m) => s + Math.max(0, Number(m.previous_due) || 0), 0);
+    const due = allIncomeInvoices.reduce((s, r) => s + (Number(r.due_amount) || 0), 0) + prevDueAll;
+    return {
+      title: "সকল সদস্য ও মুসল্লির জমা দান",
+      isAll: true,
+      member: null,
+      rows: allIncomeInvoices,
+      dueLogs: [],
+      previousDue: prevDueAll,
+      previousDueMonths: 0,
+      total: total + prevDueAll,
+      paid,
+      due
+    };
+  }
 
-  const txMatchedInvoiceNos = new Set(
-    cacheData.transactions
-      .filter((t) => member && String(t.reference_id) === String(member.id))
-      .map((t) => t.invoice_no)
-  );
+  const mName = member ? member.name.normalize("NFC").trim().toLowerCase() : "";
+  const matched = member
+    ? getMemberInvoices(member)
+    : cacheData.invoices.filter((inv) => {
+        if (inv.tx_type === "ব্যয়") return false;
+        const hay = `${inv.person} ${inv.phone} ${inv.invoice_no} ${inv.category} ${inv.note}`.normalize("NFC").toLowerCase();
+        return hay.includes(query);
+      });
 
-  const mPhone = member ? normalizePhone(member.phone) : "";
-  const mName = member ? member.name.trim().toLowerCase() : "";
-
-  const matched = cacheData.invoices.filter((inv) => {
-    if (inv.tx_type === "ব্যয়") return false;
-    if (member) {
-      if (String(inv.reference_id) === String(member.id)) return true;
-      if (txMatchedInvoiceNos.has(inv.invoice_no)) return true;
-      if (mPhone && normalizePhone(inv.phone) === mPhone) return true;
-      if (mName && String(inv.person || "").trim().toLowerCase() === mName) return true;
-      return false;
-    }
-    const hay = `${inv.person} ${inv.phone} ${inv.invoice_no} ${inv.category} ${inv.note}`.toLowerCase();
-    return hay.includes(query);
-  });
-
-  matched.sort((a, b) => String(b.date || b.created_at).localeCompare(String(a.date || a.created_at)));
+  matched.sort((a, b) => String(b.created_at || b.date).localeCompare(String(a.created_at || a.date)));
 
   const dueLogs = (cacheData.auditLogs || []).filter((a) => {
     if (a.action !== "বকেয়া এন্ট্রি") return false;
-    const det = String(a.details || "");
+    const det = String(a.details || "").normalize("NFC");
     if (member) {
       return (member.member_code && det.includes(`[${member.member_code}]`)) ||
         (mName && det.toLowerCase().includes(mName));
@@ -875,24 +868,19 @@ function getMusalliHistoryData() {
   const due = matched.reduce((s, r) => s + (Number(r.due_amount) || 0), 0) + previousDue;
   const title = member ? `${member.name} (${member.phone || member.member_code})` : $("#historySearchInput").value.trim();
 
-  return { title, member, rows: matched, dueLogs, previousDue, previousDueMonths, total, paid, due };
+  return { title, isAll: false, member, rows: matched, dueLogs, previousDue, previousDueMonths, total, paid, due };
 }
 
 function renderMusalliHistory() {
   const data = getMusalliHistoryData();
   const sumEl = $("#historySummary");
-  if (!data.title) {
-    sumEl.classList.add("hidden");
-    $("#historyRows").innerHTML = `<tr><td colspan="9" class="muted">উপরে সদস্য নির্বাচন করে বা মুসল্লির নাম লিখে "হিস্টোরি দেখুন" ক্লিক করুন।</td></tr>`;
-    return;
-  }
 
   sumEl.classList.remove("hidden");
   sumEl.innerHTML = `
     <span>মুসল্লি/দাতা: <b>${esc(data.title)}</b></span>
     <span>মোট রসিদ: <b>${bnNum(data.rows.length)}টি</b></span>
     <span>মোট জমা: <b style="color:#15803d">${money(data.paid)}</b></span>
-    ${data.previousDue > 0 || data.previousDueMonths > 0
+    ${!data.isAll && (data.previousDue > 0 || data.previousDueMonths > 0)
       ? `<span>এন্ট্রিকৃত বকেয়া: <b style="color:#b45309">${bnNum(data.previousDueMonths)} মাস (${money(data.previousDue)})</b></span>`
       : ""}
     <span>সর্বমোট বাকি: <b style="color:#b91c1c">${money(data.due)}</b></span>
@@ -907,7 +895,7 @@ function renderMusalliHistory() {
   }
   timeline.sort((a, b) => String(b.sortKey).localeCompare(String(a.sortKey)));
 
-  if (!timeline.length && data.previousDue > 0) {
+  if (!timeline.length && !data.isAll && data.previousDue > 0) {
     timeline.push({
       sortKey: new Date().toISOString(),
       kind: "prev_summary",
@@ -951,7 +939,7 @@ function renderMusalliHistory() {
         <td>${formatDateBn(inv.date || inv.created_at)}</td>
         <td><span class="inv-no-pill">${esc(inv.invoice_no)}</span></td>
         <td>${esc(inv.invoice_type)}</td>
-        <td>${esc(inv.category)}${inv.note ? `<br><small class="muted">${esc(inv.note)}</small>` : ""}</td>
+        <td><b>${esc(inv.person)}</b> — ${esc(inv.category)}${inv.note ? `<br><small class="muted">${esc(inv.note)}</small>` : ""}</td>
         <td>${money(inv.total_amount)}</td>
         <td style="color:#15803d;font-weight:700">${money(inv.paid_amount)}</td>
         <td style="color:#b91c1c;font-weight:700">${money(inv.due_amount)}</td>
@@ -962,7 +950,7 @@ function renderMusalliHistory() {
         </td>
       </tr>
     `;
-  }).join("") || `<tr><td colspan="9">এই নামে কোনো টাকা জমা বা বকেয়ার হিস্টোরি পাওয়া যায়নি।</td></tr>`;
+  }).join("") || `<tr><td colspan="9">এখনো কোনো টাকা জমা দানের হিস্টোরি নেই।</td></tr>`;
 }
 
 function getDueListData() {
@@ -970,13 +958,16 @@ function getDueListData() {
   const mode = $("#dueModeSelect").value || "all";
   const byPerson = new Map(); // Consolidate: 1 person = 1 row = 1 serial
 
-  const ensureEntry = (key, base) => {
+  const ensureEntry = (key, base, matchedMember = null) => {
     if (!byPerson.has(key)) {
+      const memberPaid = matchedMember
+        ? getMemberInvoices(matchedMember).reduce((s, inv) => s + (Number(inv.paid_amount) || 0), 0)
+        : 0;
       byPerson.set(key, {
         ...base,
         parts: [],
-        total: 0,
-        paid: 0,
+        total: memberPaid,
+        paid: memberPaid,
         due: 0,
         hasPrevDue: false,
         hasMonthlyDue: false,
@@ -996,7 +987,7 @@ function getDueListData() {
           name: m.name,
           code: m.member_code,
           phone: m.phone
-        });
+        }, m);
         entry.hasPrevDue = true;
         entry.total += prevDue;
         entry.due += prevDue;
@@ -1012,15 +1003,9 @@ function getDueListData() {
     const monthLower = monthLabel.toLowerCase();
 
     for (const m of activeMembers) {
-      const mPhone = normalizePhone(m.phone);
-      const mName = m.name.trim().toLowerCase();
-      const monthInvoices = cacheData.invoices.filter((inv) => {
+      const memberInvs = getMemberInvoices(m);
+      const monthInvoices = memberInvs.filter((inv) => {
         if (inv.invoice_type !== "সদস্য চাঁদার রসিদ") return false;
-        const belongsToMember =
-          String(inv.reference_id) === String(m.id) ||
-          (mPhone && normalizePhone(inv.phone) === mPhone) ||
-          (mName && String(inv.person || "").trim().toLowerCase() === mName);
-        if (!belongsToMember) return false;
         return `${inv.category} ${inv.note}`.toLowerCase().includes(monthLower);
       });
 
@@ -1034,11 +1019,10 @@ function getDueListData() {
           name: m.name,
           code: m.member_code,
           phone: m.phone
-        });
+        }, m);
         entry.hasMonthlyDue = true;
         entry.monthlyDueAmt = dueForMonth;
-        entry.total += fee;
-        entry.paid += paidForMonth;
+        entry.total += dueForMonth;
         entry.due += dueForMonth;
         entry.parts.push(`চলতি মাস: ${monthLabel} (${money(dueForMonth)})`);
       }
@@ -1049,11 +1033,11 @@ function getDueListData() {
     const dueInvoices = cacheData.invoices.filter((inv) => Number(inv.due_amount) > 0);
     for (const inv of dueInvoices) {
       const invPhone = normalizePhone(inv.phone);
-      const invName = String(inv.person || "").trim().toLowerCase();
+      const invName = String(inv.person || "").normalize("NFC").trim().toLowerCase();
       const matchedMember = cacheData.members.find((m) =>
         (inv.reference_id && String(m.id) === String(inv.reference_id)) ||
         (invPhone && normalizePhone(m.phone) === invPhone) ||
-        (invName && m.name.trim().toLowerCase() === invName)
+        (invName && m.name.normalize("NFC").trim().toLowerCase() === invName)
       );
 
       const key = matchedMember ? `mem_${matchedMember.id}` : `inv_${inv.id}`;
@@ -1062,11 +1046,15 @@ function getDueListData() {
         name: matchedMember ? matchedMember.name : inv.person,
         code: matchedMember ? matchedMember.member_code : inv.invoice_no,
         phone: (matchedMember ? matchedMember.phone : inv.phone) || "-"
-      });
+      }, matchedMember);
       const invDue = Number(inv.due_amount) || 0;
       entry.invoiceIds.push(inv.id);
-      entry.total += Number(inv.total_amount) || 0;
-      entry.paid += Number(inv.paid_amount) || 0;
+      if (!matchedMember) {
+        entry.paid += Number(inv.paid_amount) || 0;
+        entry.total += Number(inv.total_amount) || 0;
+      } else {
+        entry.total += invDue;
+      }
       entry.due += invDue;
       entry.parts.push(`${inv.invoice_no} (${money(invDue)})`);
     }
@@ -1077,7 +1065,8 @@ function getDueListData() {
     .map((item) => ({ ...item, label: item.parts.join(" + ") }));
 
   const totalDue = items.reduce((s, i) => s + i.due, 0);
-  return { monthLabel, mode, items, totalDue };
+  const totalPaid = items.reduce((s, i) => s + i.paid, 0);
+  return { monthLabel, mode, items, totalDue, totalPaid };
 }
 
 function renderDueList() {
@@ -1085,6 +1074,7 @@ function renderDueList() {
   $("#dueSummary").innerHTML = `
     <span>মাস: <b>${esc(data.monthLabel)}</b></span>
     <span>মোট বকেয়া সদস্য/ব্যক্তি: <b>${bnNum(data.items.length)} জন</b></span>
+    <span>মোট পরিশোধিত: <b style="color:#15803d">${money(data.totalPaid)}</b></span>
     <span>সর্বমোট বাকি: <b style="color:#b91c1c">${money(data.totalDue)}</b></span>
   `;
 
@@ -1109,7 +1099,7 @@ function renderDueList() {
         <td>${esc(item.phone || "-")}</td>
         <td>${esc(item.label)}</td>
         <td>${money(item.total)}</td>
-        <td style="color:#15803d">${money(item.paid)}</td>
+        <td style="color:#15803d;font-weight:700">${money(item.paid)}</td>
         <td style="color:#b91c1c;font-weight:700">${money(item.due)}</td>
         <td class="btn-row">${actionBtns}</td>
       </tr>
@@ -1147,6 +1137,40 @@ function openReportPrintModal(title, subtitle, bodyHtml) {
     </div>
   `;
   $("#invoiceModal").classList.remove("hidden");
+}
+
+function printCategoryList() {
+  const rows = activeDonationCategory
+    ? cacheData.members.filter((m) => (m.donation_category || "টাকা") === activeDonationCategory)
+    : cacheData.members;
+  const catTitle = activeDonationCategory || "সকল ক্যাটাগরি (টাকা, ধান ও অন্যান্য)";
+  const totalFee = rows.reduce((s, m) => s + (Number(m.monthly_fee) || 0), 0);
+  const body = `
+    <table class="inv-table">
+      <thead>
+        <tr><th>#</th><th>কোড</th><th>নাম</th><th>মোবাইল</th><th>দানের ক্যাটাগরি</th><th>গ্রুপ</th><th style="text-align:right">মাসিক পরিমাণ</th><th>অবস্থা</th></tr>
+      </thead>
+      <tbody>
+        ${rows.map((m, i) => `
+          <tr>
+            <td>${bnNum(i + 1)}</td>
+            <td>${esc(m.member_code)}</td>
+            <td><b>${esc(m.name)}</b></td>
+            <td>${esc(m.phone)}</td>
+            <td>${esc(m.donation_category || "টাকা")}</td>
+            <td>${esc(m.group)}</td>
+            <td style="text-align:right">${money(m.monthly_fee)}</td>
+            <td>${esc(m.status)}</td>
+          </tr>
+        `).join("") || `<tr><td colspan="8">এই ক্যাটাগরিতে কোনো সদস্য নেই।</td></tr>`}
+      </tbody>
+    </table>
+    <div class="inv-totals">
+      <div class="row"><span>মোট সদস্য:</span><b>${bnNum(rows.length)} জন</b></div>
+      <div class="row"><span>মোট মাসিক নির্ধারিত:</span><b>${money(totalFee)}</b></div>
+    </div>
+  `;
+  openReportPrintModal("দানের ক্যাটাগরি অনুযায়ী তালিকা", `ক্যাটাগরি: <b>${esc(catTitle)}</b>`, body);
 }
 
 function printMembersList() {
@@ -1241,7 +1265,8 @@ function printDueList() {
       </tbody>
     </table>
     <div class="inv-totals">
-      <div class="row"><span>মোট বকেয়া এন্ট্রি:</span><b>${bnNum(data.items.length)} টি</b></div>
+      <div class="row"><span>মোট বকেয়া সদস্য/এন্ট্রি:</span><b>${bnNum(data.items.length)} জন</b></div>
+      <div class="row"><span>মোট পরিশোধিত:</span><b>${money(data.totalPaid)}</b></div>
       <div class="row"><span>সর্বমোট বাকি:</span><b>${money(data.totalDue)}</b></div>
     </div>
   `;
@@ -1895,25 +1920,12 @@ $("#editMemberForm").addEventListener("submit", async (e) => {
   } catch (err) { toast(err.message, true); }
 });
 
-$("#dueEntryMemberSelect").addEventListener("change", updateDueEntryAutoAmount);
-$("#dueEntryMonthCount").addEventListener("input", updateDueEntryAutoAmount);
-$("#addDueForm").addEventListener("submit", async (e) => {
-  e.preventDefault();
-  const data = Object.fromEntries(new FormData(e.target));
-  try {
-    await api(`/members/${data.member_id}/add-due`, { method: "POST", body: JSON.stringify(data) });
-    e.target.reset();
-    toast("মাসিক বকেয়া সংরক্ষিত হয়েছে।");
-    switchMemberTab("due");
-    loadMembers();
-  } catch (err) { toast(err.message, true); }
-});
-
 $("#memberSearch").addEventListener("input", renderMembersTable);
 $("#memberGroupFilter").addEventListener("change", renderMembersTable);
 $("#memberCategoryFilter").addEventListener("change", renderMembersTable);
 $("#memberStatusFilter").addEventListener("change", renderMembersTable);
 $("#printMembersListBtn").onclick = printMembersList;
+$("#printCategoryListBtn").onclick = printCategoryList;
 $("#openBulkDueSmsFromList").onclick = openBulkDueSmsModal;
 $("#openBulkDueSmsBtn").onclick = openBulkDueSmsModal;
 

@@ -387,9 +387,8 @@
           <button class="subnav-pill active" type="button" data-mem-tab="list">📋 সদস্য ও মুসল্লি তালিকা</button>
           <button class="subnav-pill" type="button" data-mem-tab="add">➕ নতুন সদস্য ও মুসল্লি</button>
           <button class="subnav-pill" type="button" data-mem-tab="category">🌾 দানের ক্যাটাগরি</button>
-          <button class="subnav-pill" type="button" data-mem-tab="add-due">📌 মাসিক বকেয়া এন্ট্রি</button>
           <button class="subnav-pill" type="button" data-mem-tab="history">📜 জমা দানের হিস্টোরি</button>
-          <button class="subnav-pill" type="button" data-mem-tab="due">⏳ বাকি লিস্ট ও পাওনা SMS</button>
+          <button class="subnav-pill" type="button" data-mem-tab="due">⏳ বাকি লিস্ট</button>
         </div>
 
         <!-- Option 1: Member & Musalli List -->
@@ -475,7 +474,10 @@
         <div class="panel mem-tab hidden" id="memTab-category">
           <div class="panel-head">
             <h2>দানের ক্যাটাগরি (টাকা, ধান ও অন্যান্য)</h2>
-            <button class="primary" type="button" data-mem-tab="add">➕ ক্যাটাগরি অনুযায়ী নতুন সদস্য যোগ</button>
+            <div class="btn-row">
+              <button class="primary" type="button" id="printCategoryListBtn">🖨 প্রিন্ট / PDF</button>
+              <button class="primary alt" type="button" data-mem-tab="add">➕ নতুন সদস্য যোগ</button>
+            </div>
           </div>
           <div class="kpi-grid" id="categoryCardsGrid" style="grid-template-columns:repeat(3,minmax(0,1fr));margin-top:0"></div>
           <div class="table-wrap">
@@ -486,28 +488,6 @@
               <tbody id="categoryMemberRows"></tbody>
             </table>
           </div>
-        </div>
-
-        <!-- Option 3: Monthly Previous Due Entry -->
-        <div class="panel mem-tab hidden" id="memTab-add-due">
-          <div class="panel-head">
-            <h2>মুসল্লিদের মাসিক বকেয়া এন্ট্রি</h2>
-            <button class="ghost" type="button" data-mem-tab="due">বাকি লিস্ট দেখুন →</button>
-          </div>
-          <p class="muted" style="margin-top:0">যেসব মুসল্লির পূর্বের এক বা একাধিক মাসের চাঁদা বকেয়া রয়েছে, এখান থেকে সহজেই বকেয়া হিসাব এন্ট্রি করতে পারবেন।</p>
-          <form id="addDueForm" class="form-grid">
-            <label class="full">সদস্য / মুসল্লি নির্বাচন করুন
-              <select name="member_id" id="dueEntryMemberSelect" required></select>
-            </label>
-            <label>কত মাসের বকেয়া?
-              <input name="month_count" id="dueEntryMonthCount" type="number" min="1" value="1">
-            </label>
-            <label>মোট বকেয়া টাকা (৳)
-              <input name="amount" id="dueEntryAmount" type="number" min="1" step="0.01" required>
-            </label>
-            <label class="full">মন্তব্য<input name="note" placeholder="ঐচ্ছিক নোট"></label>
-            <div class="full"><button class="primary" type="submit">বকেয়া এন্ট্রি সংরক্ষণ করুন</button></div>
-          </form>
         </div>
 
         <!-- Option 4: Musalli Payment History -->
@@ -536,10 +516,10 @@
           </div>
         </div>
 
-        <!-- Option 5: Due List Builder & Bulk Personalized SMS -->
+        <!-- Option 5: Due List -->
         <div class="panel mem-tab hidden" id="memTab-due">
           <div class="panel-head">
-            <h2>বাকি লিস্ট ও পাওনা অনুযায়ী SMS</h2>
+            <h2>বাকি লিস্ট</h2>
             <div class="btn-row">
               <button class="primary alt" type="button" id="openBulkDueSmsBtn">📨 একসাথে সকলকে পাওনা SMS পাঠান</button>
               <button class="primary" type="button" id="printDueListBtn">🖨 বাকি লিস্ট প্রিন্ট / PDF</button>
@@ -573,7 +553,7 @@
           <div class="table-wrap">
             <table>
               <thead>
-                <tr><th>ক্রম</th><th>নাম / কোড</th><th>মোবাইল</th><th>বাকির বিবরণ / মাস</th><th>মোট</th><th>পরিশোধিত</th><th>বাকি পরিমাণ</th><th>কার্যক্রম</th></tr>
+                <tr><th>ক্রম</th><th>নাম / কোড</th><th>মোবাইল</th><th>বাকির বিবরণ / মাস</th><th>মোট হিসাব</th><th>মোট পরিশোধিত</th><th>বাকি পরিমাণ</th><th>কার্যক্রম</th></tr>
               </thead>
               <tbody id="dueRows"></tbody>
             </table>
