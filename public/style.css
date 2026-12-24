@@ -239,28 +239,32 @@ input:focus, select:focus, textarea:focus {
 .kpi-orange .link-btn { color: #b45309; }
 .kpi-purple .link-btn { color: #6d28d9; }
 
-/* Monthly & Yearly Collection Strip */
+/* Weekly, Monthly & Yearly Collection Strip */
 .collection-strip {
-  display: grid; grid-template-columns: repeat(4, minmax(0, 1fr));
-  gap: 14px; margin-bottom: 14px;
+  display: grid; grid-template-columns: repeat(5, minmax(0, 1fr));
+  gap: 12px; margin-bottom: 14px;
 }
 .col-card {
   background: #fff; border: 1px solid var(--border); border-radius: 14px;
-  padding: 13px 15px; display: grid; gap: 4px;
+  padding: 13px 14px; display: grid; gap: 4px;
   box-shadow: 0 3px 12px rgba(13, 56, 42, 0.04); border-top: 3px solid #0e6f4e;
 }
+.col-card.col-friday { border-top-color: #d97706; background: #fffcf5; }
+.col-card.col-friday .col-head small { background: #fef3c7; color: #92400e; }
+.col-card.col-friday b { color: #b45309; }
 .col-card.col-success { border-top-color: #16a34a; background: #f9fefb; }
 .col-card.col-due { border-top-color: #dc2626; background: #fffafa; }
 .col-head { display: flex; justify-content: space-between; align-items: center; gap: 6px; font-size: 12.5px; font-weight: 700; color: #334e45; }
-.col-head small { background: #eef6f2; color: #0f5c41; padding: 2px 8px; border-radius: 999px; font-size: 11px; }
+.col-head small { background: #eef6f2; color: #0f5c41; padding: 2px 8px; border-radius: 999px; font-size: 11px; white-space: nowrap; }
 .col-card.col-due .col-head small { background: #fee2e2; color: #991b1b; }
-.col-card b { font-size: 22px; color: #0f2c23; line-height: 1.2; }
+.col-card b { font-size: 21px; color: #0f2c23; line-height: 1.2; }
 .col-card.col-success b { color: #15803d; }
 .col-card.col-due b { color: #b91c1c; }
 .col-progress { height: 6px; background: #e2efe8; border-radius: 999px; overflow: hidden; margin: 2px 0; }
 .col-progress span { display: block; height: 100%; background: linear-gradient(90deg, #16a34a, #0d7450); border-radius: 999px; transition: width .3s; }
-@media (max-width: 920px) { .collection-strip { grid-template-columns: repeat(2, 1fr); } }
-@media (max-width: 580px) { .collection-strip { grid-template-columns: 1fr; } }
+@media (max-width: 1180px) { .collection-strip { grid-template-columns: repeat(3, 1fr); } }
+@media (max-width: 760px) { .collection-strip { grid-template-columns: repeat(2, 1fr); } }
+@media (max-width: 520px) { .collection-strip { grid-template-columns: 1fr; } }
 
 /* Dashboard Mid & Bottom Grids */
 .dash-mid-grid {

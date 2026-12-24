@@ -236,23 +236,29 @@
           </article>
         </div>
 
-        <!-- Monthly & Yearly Collection Summary -->
+        <!-- Weekly (Friday), Monthly & Yearly Collection Summary -->
         <div class="collection-strip">
+          <article class="col-card col-friday">
+            <div class="col-head"><span>🕌 শুক্রবারের আদায়</span><small>সাপ্তাহিক</small></div>
+            <b id="colLatestFriday">৳০</b>
+            <small class="muted" id="colFridaySub">চলতি সপ্তাহে আয়: ৳০</small>
+            <button class="link-btn" type="button" id="dashGoFridayEntryBtn">শুক্রবারের আদায় এন্ট্রি →</button>
+          </article>
           <article class="col-card">
             <div class="col-head"><span>📅 মাসিক নির্ধারিত আদায়</span><small id="colMonthLabel">চলতি মাস</small></div>
             <b id="colMonthlyExpected">৳০</b>
             <small class="muted" id="colActiveMembersNote">সক্রিয় সদস্য: ০ জন</small>
           </article>
-          <article class="col-card">
-            <div class="col-head"><span>📆 বাৎসরিক নির্ধারিত আদায়</span><small>১২ মাস</small></div>
-            <b id="colYearlyExpected">৳০</b>
-            <small class="muted" id="colYearlyCollectedNote">চলতি বছরে আদায়: ৳০</small>
-          </article>
           <article class="col-card col-success">
-            <div class="col-head"><span>✅ বর্তমান মাসে আদায় হয়েছে</span><small id="colMonthPct">০%</small></div>
+            <div class="col-head"><span>✅ বর্তমান মাসে আদায়</span><small id="colMonthPct">০%</small></div>
             <b id="colCurrentMonthPaid">৳০</b>
             <div class="col-progress"><span id="colProgressBar" style="width:0%"></span></div>
-            <small class="muted" id="colCurrentMonthChanda">চাঁদা বাবদ: ৳০</small>
+            <small class="muted" id="colCurrentMonthChanda">চাঁদা: ৳০ | শুক্রবার: ৳০</small>
+          </article>
+          <article class="col-card">
+            <div class="col-head"><span>📆 বাৎসরিক আদায়</span><small id="colYearBadge">২০২৬</small></div>
+            <b id="colYearCollected">৳০</b>
+            <small class="muted" id="colYearlyExpectedNote">বাৎসরিক নির্ধারিত: ৳০</small>
           </article>
           <article class="col-card col-due">
             <div class="col-head"><span>⏳ মোট বাকি আছে</span><small>অনাদায়ী</small></div>
@@ -705,8 +711,13 @@
 
       <!-- 7. Income & Expense -->
       <section id="page-transactions" class="page hidden">
+        <div class="ledger-summary" id="txCollectionStrip" style="background:#fff;border:1px solid var(--border)"></div>
+
         <div class="panel">
-          <h2>আয় / ব্যয় এন্ট্রি (প্রতিটি লেনদেনে ইনভয়েস তৈরি হবে)</h2>
+          <div class="panel-head">
+            <h2>আয় / ব্যয় এন্ট্রি (প্রতিটি লেনদেনে ইনভয়েস তৈরি হবে)</h2>
+            <button class="primary alt" type="button" id="quickFridayBtn">🕌 শুক্রবারের আদায় সেট করুন</button>
+          </div>
           <form id="transactionForm" class="form-grid">
             <label>লেনদেনের ধরন
               <select name="type">
@@ -714,7 +725,17 @@
                 <option value="ব্যয়">ব্যয়</option>
               </select>
             </label>
-            <label>খাত<input name="category" required placeholder="যেমন: দানবাক্স / বিদ্যুৎ বিল / মেরামত"></label>
+            <label>উপ-ধরন / খাতের ধরন
+              <select name="sub_type">
+                <option value="শুক্রবারের আদায়">🕌 শুক্রবারের আদায় (জুমার দানবাক্স)</option>
+                <option value="সাধারণ আয়">সাধারণ আয়</option>
+                <option value="দানবাক্স">দানবাক্স</option>
+                <option value="সাধারণ ব্যয়">সাধারণ ব্যয়</option>
+                <option value="মসজিদ মেরামত">মসজিদ মেরামত</option>
+                <option value="বিদ্যুৎ ও পানি বিল">বিদ্যুৎ ও পানি বিল</option>
+              </select>
+            </label>
+            <label>খাত<input name="category" required placeholder="যেমন: জুমার আদায় / দানবাক্স / বিদ্যুৎ বিল"></label>
             <label>ব্যক্তি / প্রতিষ্ঠান<input name="person" placeholder="দাতা বা প্রাপকের নাম"></label>
             <label>মোবাইল<input name="phone"></label>
             <label>তারিখ<input name="date" type="date"></label>
@@ -736,7 +757,15 @@
         </div>
 
         <div class="panel">
-          <h2>আয়-ব্যয় তালিকা</h2>
+          <div class="panel-head">
+            <h2>আয়-ব্যয় তালিকা</h2>
+            <select id="txTypeFilter" style="width:auto">
+              <option value="">সব লেনদেন</option>
+              <option value="friday">শুধু শুক্রবারের আদায়</option>
+              <option value="আয়">শুধু আয়</option>
+              <option value="ব্যয়">শুধু ব্যয়</option>
+            </select>
+          </div>
           <div class="table-wrap">
             <table>
               <thead><tr><th>তারিখ</th><th>ধরন</th><th>উপ-ধরন</th><th>খাত</th><th>ব্যক্তি</th><th>পরিমাণ</th><th>ইনভয়েস</th><th>প্রিন্ট</th></tr></thead>

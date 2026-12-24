@@ -190,10 +190,63 @@ app.get("/api/dashboard", requireLogin, asyncRoute(async (req, res) => {
   const totalDue = invoices.reduce((s, r) => s + (Number(r.due_amount) || 0), 0);
 
   const nowDate = new Date();
-  const nowMonth = todayStr().slice(0, 7);
-  const nowYear = todayStr().slice(0, 4);
-  const nowBnMonth = nowDate.toLocaleDateString("bn-BD", { month: "long", year: "numeric" });
+  const dhakaToday = todayStr();
+  const nowMonth = dhakaToday.slice(0, 7);
+  const nowYear = dhakaToday.slice(0, 4);
+  const nowBnMonth = nowDate.toLocaleDateString("bn-BD", { month: "long", year: "numeric", timeZone: "Asia/Dhaka" });
+  const nowBnYear = nowDate.toLocaleDateString("bn-BD", { year: "numeric", timeZone: "Asia/Dhaka" });
   const nowBnMonthLower = nowBnMonth.toLowerCase();
+
+  // Current Bangladesh week (Saturday to Friday)
+  const [yy, mm, dd] = dhakaToday.split("-").map(Number);
+  const dhakaMidday = new Date(Date.UTC(yy, mm - 1, dd, 6, 0, 0));
+  const daysSinceSat = (dhakaMidday.getUTCDay() + 1) % 7;
+  const weekStart = new Date(dhakaMidday.getTime() - daysSinceSat * 86_400_000);
+  const weekEnd = new Date(weekStart.getTime() + 6 * 86_400_000);
+  const weekStartStr = weekStart.toISOString().slice(0, 10);
+  const weekEndStr = weekEnd.toISOString().slice(0, 10);
+
+  const isFridayTx = (r) => {
+    if (r.type !== "আয়") return false;
+    const text = `${r.sub_type || ""} ${r.category || ""}`.toLowerCase();
+    return text.includes("শুক্রবার") || text.includes("জুমা");
+  };
+
+  const fridayRows = tx
+    .filter(isFridayTx)
+    .sort((a, b) => String(b.date || b.created_at || "").localeCompare(String(a.date || a.created_at || "")));
+
+  const latestFriday = fridayRows[0]
+    ? {
+        amount: txVal(fridayRows[0]),
+        date: String(fridayRows[0].date || fridayRows[0].created_at || "").slice(0, 10),
+        note: fridayRows[0].note || fridayRows[0].category || ""
+      }
+    : null;
+
+  const thisWeekFridayTotal = fridayRows
+    .filter((r) => {
+      const d = String(r.date || r.created_at || "").slice(0, 10);
+      return d >= weekStartStr && d <= weekEndStr;
+    })
+    .reduce((s, r) => s + txVal(r), 0);
+
+  const thisWeekIncome = tx
+    .filter((r) => {
+      if (r.type !== "আয়") return false;
+      const d = String(r.date || r.created_at || "").slice(0, 10);
+      return d >= weekStartStr && d <= weekEndStr;
+    })
+    .reduce((s, r) => s + txVal(r), 0);
+
+  const currentMonthFridayRows = fridayRows.filter(
+    (r) => String(r.date || r.created_at || "").slice(0, 7) === nowMonth
+  );
+  const currentMonthFridayTotal = currentMonthFridayRows.reduce((s, r) => s + txVal(r), 0);
+  const currentMonthFridayCount = currentMonthFridayRows.length;
+  const currentYearFridayTotal = fridayRows
+    .filter((r) => String(r.date || r.created_at || "").slice(0, 4) === nowYear)
+    .reduce((s, r) => s + txVal(r), 0);
 
   const activeMembersList = members.filter((m) => m.status !== "নিষ্ক্রিয়");
   const monthlyExpected = activeMembersList.reduce((s, m) => s + (Number(m.monthly_fee) || 0), 0);
@@ -278,6 +331,13 @@ app.get("/api/dashboard", requireLogin, asyncRoute(async (req, res) => {
       currentMonthUnbilledDue,
       totalPendingDue,
       currentMonthLabel: nowBnMonth,
+      currentYearLabel: nowBnYear,
+      latestFriday,
+      thisWeekFridayTotal,
+      thisWeekIncome,
+      currentMonthFridayTotal,
+      currentMonthFridayCount,
+      currentYearFridayTotal,
       invoiceCount: invoices.length,
       upcomingEvents: events.filter((e) => e.status !== "সম্পন্ন").length
     },

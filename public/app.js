@@ -217,15 +217,25 @@ async function loadDashboard() {
     const mChanda = Number(s.currentMonthChanda) || 0;
     const pct = mExp > 0 ? Math.min(100, Math.round((mChanda / mExp) * 100)) : (mPaid > 0 ? 100 : 0);
 
+    const friAmt = s.thisWeekFridayTotal > 0 ? s.thisWeekFridayTotal : (s.latestFriday?.amount || 0);
+    $("#colLatestFriday").textContent = money(friAmt);
+    $("#colFridaySub").textContent = s.latestFriday
+      ? `সর্বশেষ: ${formatDateBn(s.latestFriday.date)} | সপ্তাহে আয়: ${money(s.thisWeekIncome || 0)}`
+      : `চলতি সপ্তাহে মোট আয়: ${money(s.thisWeekIncome || 0)}`;
+
     $("#colMonthLabel").textContent = s.currentMonthLabel || getDefaultMonthLabel();
     $("#colMonthlyExpected").textContent = money(mExp);
-    $("#colActiveMembersNote").textContent = `সক্রিয় সদস্য: ${bnNum(s.activeMembers || 0)} জন`;
-    $("#colYearlyExpected").textContent = money(s.yearlyExpected || 0);
-    $("#colYearlyCollectedNote").textContent = `চলতি বছরে আদায়: ${money(s.currentYearIncome || 0)}`;
+    $("#colActiveMembersNote").textContent = `সক্রিয় সদস্য: ${bnNum(s.activeMembers || 0)} জন | সপ্তাহে আয়: ${money(s.thisWeekIncome || 0)}`;
+
     $("#colCurrentMonthPaid").textContent = money(mPaid);
     $("#colMonthPct").textContent = `${bnNum(pct)}%`;
     $("#colProgressBar").style.width = `${pct}%`;
-    $("#colCurrentMonthChanda").textContent = `চাঁদা বাবদ: ${money(mChanda)}`;
+    $("#colCurrentMonthChanda").textContent = `চাঁদা: ${money(mChanda)} | শুক্রবার: ${money(s.currentMonthFridayTotal || 0)}`;
+
+    $("#colYearBadge").textContent = s.currentYearLabel || new Date().toLocaleDateString("bn-BD", { year: "numeric" });
+    $("#colYearCollected").textContent = money(s.currentYearIncome || 0);
+    $("#colYearlyExpectedNote").textContent = `বাৎসরিক নির্ধারিত: ${money(s.yearlyExpected || 0)} | অটো সাল`;
+
     $("#colTotalDue").textContent = money(s.totalPendingDue ?? s.totalDue ?? 0);
     $("#colDueBreakdown").textContent = `ইনভয়েস বকেয়া: ${money(s.totalDue || 0)} | চলতি মাস: ${money(s.currentMonthUnbilledDue || 0)}`;
 
@@ -1113,23 +1123,61 @@ async function loadDonations() {
 }
 
 // --- 7. Transactions ---
+function setFridayTransactionPreset() {
+  const form = $("#transactionForm");
+  if (!form) return;
+  form.querySelector("[name=type]").value = "আয়";
+  form.querySelector("[name=sub_type]").value = "শুক্রবারের আদায়";
+  form.querySelector("[name=category]").value = "জুমার নামাজ ও শুক্রবারের দানবাক্স";
+  form.querySelector("[name=person]").value = "জুমার মুসল্লিবৃন্দ";
+  form.querySelector("[name=date]").value = new Date().toLocaleDateString("en-CA");
+  form.querySelector("[name=amount]").focus();
+}
+
+function renderTransactionsTable() {
+  const filter = $("#txTypeFilter")?.value || "";
+  const rows = cacheData.transactions.filter((t) => {
+    if (!filter) return true;
+    if (filter === "friday") {
+      const txt = `${t.sub_type || ""} ${t.category || ""}`.toLowerCase();
+      return t.type === "আয়" && (txt.includes("শুক্রবার") || txt.includes("জুমা"));
+    }
+    return t.type === filter;
+  });
+  $("#transactionRows").innerHTML = rows.map((t) => `
+    <tr>
+      <td>${formatDateBn(t.date || t.created_at)}</td>
+      <td><span class="badge ${t.type === "আয়" ? "Paid" : "Unpaid"}">${esc(t.type)}</span></td>
+      <td>${esc(t.sub_type || "-")}</td>
+      <td>${esc(t.category)}</td>
+      <td>${esc(t.person)}</td>
+      <td><b>${money(t.paid_amount || t.amount)}</b></td>
+      <td><span class="inv-no-pill">${esc(t.invoice_no)}</span></td>
+      <td><button class="mini-btn" onclick="openInvoiceByNo('${esc(t.invoice_no)}')">ইনভয়েস</button></td>
+    </tr>
+  `).join("") || `<tr><td colspan="8">কোনো লেনদেন নেই।</td></tr>`;
+}
+
 async function loadTransactions() {
   try {
-    const [tx, inv] = await Promise.all([api("/transactions"), api("/invoices")]);
+    const [tx, inv, dash] = await Promise.all([
+      api("/transactions"),
+      api("/invoices"),
+      api("/dashboard").catch(() => null)
+    ]);
     cacheData.transactions = tx;
     cacheData.invoices = inv;
-    $("#transactionRows").innerHTML = tx.map((t) => `
-      <tr>
-        <td>${formatDateBn(t.date || t.created_at)}</td>
-        <td><span class="badge ${t.type === "আয়" ? "Paid" : "Unpaid"}">${esc(t.type)}</span></td>
-        <td>${esc(t.sub_type || "-")}</td>
-        <td>${esc(t.category)}</td>
-        <td>${esc(t.person)}</td>
-        <td><b>${money(t.paid_amount || t.amount)}</b></td>
-        <td><span class="inv-no-pill">${esc(t.invoice_no)}</span></td>
-        <td><button class="mini-btn" onclick="openInvoiceByNo('${esc(t.invoice_no)}')">ইনভয়েস</button></td>
-      </tr>
-    `).join("") || `<tr><td colspan="8">কোনো লেনদেন নেই।</td></tr>`;
+    renderTransactionsTable();
+
+    if (dash?.stats && $("#txCollectionStrip")) {
+      const s = dash.stats;
+      $("#txCollectionStrip").innerHTML = `
+        <span>🕌 সর্বশেষ শুক্রবার: <b style="color:#b45309">${money(s.latestFriday?.amount || 0)}</b></span>
+        <span>📅 চলতি সপ্তাহে আয়: <b style="color:#0f5c41">${money(s.thisWeekIncome || 0)}</b></span>
+        <span>✅ ${esc(s.currentMonthLabel)} আদায়: <b style="color:#15803d">${money(s.currentMonthIncome || 0)}</b></span>
+        <span>📆 ${esc(s.currentYearLabel || "চলতি বছর")} মোট আদায়: <b style="color:#1565c0">${money(s.currentYearIncome || 0)}</b></span>
+      `;
+    }
   } catch (e) {
     toast(e.message, true);
   }
@@ -1872,6 +1920,17 @@ $("#downloadBackupBtn").onclick = async () => {
     a.click();
     toast("ব্যাকআপ ডাউনলোড শুরু হয়েছে।");
   } catch (err) { toast(err.message, true); }
+};
+
+$("#quickFridayBtn").onclick = () => {
+  setFridayTransactionPreset();
+  toast("শুক্রবারের আদায়ের তথ্য ফর্মে সেট করা হয়েছে — এখন টাকার পরিমাণ লিখে সংরক্ষণ করুন।");
+};
+$("#txTypeFilter").addEventListener("change", renderTransactionsTable);
+
+$("#dashGoFridayEntryBtn").onclick = async () => {
+  showPage("transactions");
+  setFridayTransactionPreset();
 };
 
 $("#dashGoDueListBtn").onclick = () => {
