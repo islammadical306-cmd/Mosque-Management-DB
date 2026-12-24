@@ -282,8 +282,59 @@ app.post("/api/members", requireLogin, requireRole("Administrator", "Secretary",
     status: clean(req.body.status, 30) || "সক্রিয়",
     notes: clean(req.body.notes, 300)
   });
+
+  const openingDue = req.body.opening_due ? parseAmount(req.body.opening_due, true) : 0;
+  let dueInvoice = null;
+  if (openingDue > 0) {
+    const dueMonths = clean(req.body.opening_due_months, 120) || "পূর্বের বকেয়া মাস";
+    const entry = await recordFinancialEntry({
+      date: req.body.date,
+      txType: "আয়",
+      subType: "সদস্য চাঁদা",
+      invoiceType: "সদস্য চাঁদার রসিদ",
+      category: `বকেয়া চাঁদা (${dueMonths})`,
+      totalAmount: openingDue,
+      paidAmount: 0,
+      requestedStatus: "Unpaid",
+      paymentMethod: "নগদ",
+      person: created.name,
+      phone: created.phone,
+      referenceId: created.id,
+      note: `${created.member_code} - পূর্বের মাসিক বকেয়া (${dueMonths})`,
+      username: req.user.username
+    });
+    dueInvoice = entry.invoice;
+  }
+
   await logAudit(req.user.username, "সদস্য যোগ", "সদস্য ব্যবস্থাপনা", `${name} (${code})`);
-  res.json(created);
+  res.json({ ...created, dueInvoice });
+}));
+
+app.post("/api/members/:id/add-due", requireLogin, requireRole("Administrator", "Treasurer", "Secretary"), asyncRoute(async (req, res) => {
+  const members = await readTab("Members");
+  const member = members.find((m) => String(m.id) === String(req.params.id));
+  if (!member) return res.status(404).json({ error: "সদস্য খুঁজে পাওয়া যায়নি।" });
+
+  const dueAmount = parseAmount(req.body.amount, false);
+  const months = clean(req.body.months, 160) || "বকেয়া মাস";
+  const result = await recordFinancialEntry({
+    date: req.body.date,
+    txType: "আয়",
+    subType: "সদস্য চাঁদা",
+    invoiceType: "সদস্য চাঁদার রসিদ",
+    category: `বকেয়া চাঁদা (${months})`,
+    totalAmount: dueAmount,
+    paidAmount: 0,
+    requestedStatus: "Unpaid",
+    paymentMethod: "নগদ",
+    person: member.name,
+    phone: member.phone,
+    referenceId: member.id,
+    note: clean(req.body.note, 300) || `${member.member_code || ""} - মাসিক বকেয়া (${months})`,
+    username: req.user.username
+  });
+  await logAudit(req.user.username, "বকেয়া এন্ট্রি", "সদস্য বকেয়া", `${member.name}: ${dueAmount} (${months})`);
+  res.json(result);
 }));
 
 app.put("/api/members/:id", requireLogin, requireRole("Administrator", "Secretary", "Treasurer"), asyncRoute(async (req, res) => {
@@ -753,6 +804,46 @@ app.post("/api/sms/bulk", requireLogin, requireRole("Administrator", "Secretary"
 
   await logAudit(req.user.username, "Bulk SMS", "SMS ও নোটিফিকেশন", `${target}: মোট ${numbers.length}, সফল ${sent}`);
   res.json({ total: numbers.length, sent, failed, details });
+}));
+
+app.post("/api/sms/bulk-personalized", requireLogin, requireRole("Administrator", "Secretary", "Treasurer"), asyncRoute(async (req, res) => {
+  const items = Array.isArray(req.body.items) ? req.body.items : [];
+  const cleanItems = items
+    .map((it) => ({
+      name: clean(it.name, 120),
+      phone: clean(it.phone, 30),
+      message: clean(it.message, 500)
+    }))
+    .filter((it) => it.phone && it.message);
+
+  if (!cleanItems.length) {
+    return res.status(400).json({ error: "পাঠানোর মতো সঠিক মোবাইল নম্বর ও বার্তা পাওয়া যায়নি।" });
+  }
+
+  let sent = 0;
+  let failed = 0;
+  const details = [];
+  for (const item of cleanItems) {
+    try {
+      const result = await sendSms(item.phone, item.message);
+      sent++;
+      details.push({ name: item.name, number: item.phone, status: "sent", result });
+    } catch (e) {
+      failed++;
+      details.push({ name: item.name, number: item.phone, status: "failed", error: e.message });
+    }
+  }
+
+  await appendRow("SMS_Log", {
+    group: clean(req.body.label, 80) || "পাওনা অনুযায়ী ব্যক্তিগত SMS",
+    recipient_count: cleanItems.length,
+    message: cleanItems.length === 1 ? cleanItems[0].message : `[পাওনা অনুযায়ী ${cleanItems.length} জনকে ব্যক্তিগত বার্তা]`,
+    status: `sent:${sent},failed:${failed}`,
+    provider_response: JSON.stringify(details).slice(0, 45000)
+  });
+
+  await logAudit(req.user.username, "ব্যক্তিগত/পাওনা SMS", "SMS ও নোটিফিকেশন", `মোট ${cleanItems.length}, সফল ${sent}, ব্যর্থ ${failed}`);
+  res.json({ total: cleanItems.length, sent, failed, details });
 }));
 
 // --- Users & Security ---

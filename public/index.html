@@ -350,58 +350,17 @@
 
       <!-- 3. Members -->
       <section id="page-members" class="page hidden">
-        <div class="two-col">
-          <div class="panel">
-            <h2>নতুন মুসল্লি / সদস্য যোগ করুন</h2>
-            <form id="memberForm" class="form-grid">
-              <input type="hidden" name="id">
-              <label>সদস্যের নাম<input name="name" required></label>
-              <label>মোবাইল নম্বর<input name="phone" required placeholder="01XXXXXXXXX"></label>
-              <label>গ্রুপ / ধরন
-                <select name="group">
-                  <option>সাধারণ সদস্য</option>
-                  <option>মাসিক চাঁদাদাতা</option>
-                  <option>আজীবন সদস্য</option>
-                  <option>মুসল্লি</option>
-                </select>
-              </label>
-              <label>মাসিক চাঁদা (৳)<input name="monthly_fee" type="number" min="0" value="500"></label>
-              <label>ঠিকানা<input name="address"></label>
-              <label>অবস্থা
-                <select name="status">
-                  <option>সক্রিয়</option>
-                  <option>নিষ্ক্রিয়</option>
-                </select>
-              </label>
-              <label class="full">মন্তব্য<input name="notes"></label>
-              <div class="full btn-row">
-                <button class="primary" type="submit">সদস্য সংরক্ষণ</button>
-                <button class="ghost hidden" type="button" id="memberCancelEdit">বাতিল</button>
-              </div>
-            </form>
-          </div>
-
-          <div class="panel">
-            <h2>সদস্যের চাঁদার রসিদ (ইনভয়েস সহ)</h2>
-            <form id="memberFeeForm" class="form-grid">
-              <label class="full">সদস্য নির্বাচন করুন
-                <select name="member_id" id="feeMemberSelect" required></select>
-              </label>
-              <label>মাস / বিবরণ<input name="month" required placeholder="যেমন: ডিসেম্বর ২০২৬"></label>
-              <label>মোট চাঁদা (৳)<input name="total_amount" type="number" min="1" step="0.01" required></label>
-              <label>পরিশোধিত (৳)<input name="paid_amount" type="number" min="0" step="0.01" placeholder="খালি রাখলে সম্পূর্ণ"></label>
-              <label>পেমেন্ট মাধ্যম
-                <select name="payment_method">
-                  <option>নগদ</option><option>বিকাশ</option><option>নগদ অ্যাপ</option><option>ব্যাংক</option>
-                </select>
-              </label>
-              <label class="full">মন্তব্য<input name="note"></label>
-              <div class="full"><button class="primary" type="submit">চাঁদা গ্রহণ ও রসিদ তৈরি</button></div>
-            </form>
-          </div>
+        <!-- Compact Sub-Option Navigation -->
+        <div class="subnav-bar" id="memberSubNav">
+          <button class="subnav-pill active" type="button" data-mem-tab="list">📋 সদস্য ও মুসল্লি তালিকা</button>
+          <button class="subnav-pill" type="button" data-mem-tab="add">➕ নতুন সদস্য ও মুসল্লি</button>
+          <button class="subnav-pill" type="button" data-mem-tab="add-due">📌 মাসিক বকেয়া এন্ট্রি</button>
+          <button class="subnav-pill" type="button" data-mem-tab="history">📜 জমা দানের হিস্টোরি</button>
+          <button class="subnav-pill" type="button" data-mem-tab="due">⏳ বাকি লিস্ট ও পাওনা SMS</button>
         </div>
 
-        <div class="panel">
+        <!-- Option 1: Member & Musalli List -->
+        <div class="panel mem-tab" id="memTab-list">
           <div class="panel-head">
             <h2>সদস্য ও মুসল্লি তালিকা</h2>
             <div class="btn-row">
@@ -418,21 +377,82 @@
                 <option>নিষ্ক্রিয়</option>
               </select>
               <input class="search-inp" id="memberSearch" placeholder="নাম, মোবাইল বা কোড খুঁজুন...">
-              <button class="primary" type="button" id="printMembersListBtn">🖨 তালিকা প্রিন্ট / PDF</button>
+              <button class="primary alt" type="button" id="openBulkDueSmsFromList">📨 পাওনা অনুযায়ী SMS</button>
+              <button class="primary" type="button" id="printMembersListBtn">🖨 প্রিন্ট / PDF</button>
             </div>
           </div>
           <div class="table-wrap">
             <table>
               <thead>
-                <tr><th>কোড</th><th>নাম</th><th>মোবাইল</th><th>গ্রুপ</th><th>মাসিক চাঁদা</th><th>অবস্থা</th><th>কার্যক্রম</th></tr>
+                <tr><th>কোড</th><th>নাম (ও মেসেজ)</th><th>মোবাইল</th><th>গ্রুপ</th><th>মাসিক চাঁদা</th><th>মোট বকেয়া</th><th>অবস্থা</th><th>কার্যক্রম</th></tr>
               </thead>
               <tbody id="memberRows"></tbody>
             </table>
           </div>
         </div>
 
-        <!-- Musalli Payment History -->
-        <div class="panel" id="musalliHistoryPanel">
+        <!-- Option 2: New Member / Musalli Entry (shown only when selected) -->
+        <div class="panel mem-tab hidden" id="memTab-add">
+          <div class="panel-head">
+            <h2>নতুন মুসল্লি / সদস্য তথ্য এন্ট্রি</h2>
+            <button class="ghost" type="button" data-mem-tab="list">← তালিকায় ফিরুন</button>
+          </div>
+          <form id="memberForm" class="form-grid">
+            <label>সদস্য / মুসল্লির নাম<input name="name" required placeholder="পূর্ণ নাম লিখুন"></label>
+            <label>মোবাইল নম্বর<input name="phone" required placeholder="01XXXXXXXXX"></label>
+            <label>গ্রুপ / ধরন
+              <select name="group">
+                <option>সাধারণ সদস্য</option>
+                <option>মাসিক চাঁদাদাতা</option>
+                <option>আজীবন সদস্য</option>
+                <option>মুসল্লি</option>
+              </select>
+            </label>
+            <label>মাসিক চাঁদা (৳)<input name="monthly_fee" type="number" min="0" value="500"></label>
+            <label>ঠিকানা<input name="address" placeholder="গ্রাম / মহল্লা / বাড়ি নং"></label>
+            <label>অবস্থা
+              <select name="status">
+                <option>সক্রিয়</option>
+                <option>নিষ্ক্রিয়</option>
+              </select>
+            </label>
+            <label>পূর্বের মাসিক বকেয়া (৳) <small class="muted">(যদি থাকে)</small><input name="opening_due" type="number" min="0" value="0"></label>
+            <label>বকেয়া মাসসমূহ <small class="muted">(যদি বকেয়া থাকে)</small><input name="opening_due_months" placeholder="যেমন: অক্টোবর, নভেম্বর ২০২৬"></label>
+            <label class="full">মন্তব্য<input name="notes"></label>
+            <div class="full btn-row">
+              <button class="primary" type="submit">নতুন সদস্য সংরক্ষণ করুন</button>
+              <button class="ghost" type="reset">ফর্ম খালি করুন</button>
+            </div>
+          </form>
+        </div>
+
+        <!-- Option 3: Monthly Previous Due Entry -->
+        <div class="panel mem-tab hidden" id="memTab-add-due">
+          <div class="panel-head">
+            <h2>মুসল্লিদের মাসিক বকেয়া এন্ট্রি</h2>
+            <button class="ghost" type="button" data-mem-tab="due">বাকি লিস্ট দেখুন →</button>
+          </div>
+          <p class="muted" style="margin-top:0">যেসব মুসল্লির পূর্বের এক বা একাধিক মাসের চাঁদা বকেয়া রয়েছে, এখান থেকে সহজেই বকেয়া হিসাব এন্ট্রি করতে পারবেন।</p>
+          <form id="addDueForm" class="form-grid">
+            <label class="full">সদস্য / মুসল্লি নির্বাচন করুন
+              <select name="member_id" id="dueEntryMemberSelect" required></select>
+            </label>
+            <label>কত মাসের বকেয়া?
+              <input name="month_count" id="dueEntryMonthCount" type="number" min="1" value="1">
+            </label>
+            <label>মোট বকেয়া টাকা (৳)
+              <input name="amount" id="dueEntryAmount" type="number" min="1" step="0.01" required>
+            </label>
+            <label class="full">বকেয়া মাসসমূহের নাম / বিবরণ
+              <input name="months" id="dueEntryMonths" required placeholder="যেমন: অক্টোবর, নভেম্বর, ডিসেম্বর ২০২৬">
+            </label>
+            <label class="full">মন্তব্য<input name="note" placeholder="ঐচ্ছিক নোট"></label>
+            <div class="full"><button class="primary" type="submit">বকেয়া এন্ট্রি সংরক্ষণ করুন</button></div>
+          </form>
+        </div>
+
+        <!-- Option 4: Musalli Payment History -->
+        <div class="panel mem-tab hidden" id="memTab-history">
           <div class="panel-head">
             <h2>মুসল্লিদের টাকা জমা দানের হিস্টোরি</h2>
             <button class="primary" type="button" id="printHistoryBtn">🖨 হিস্টোরি প্রিন্ট / PDF</button>
@@ -457,11 +477,14 @@
           </div>
         </div>
 
-        <!-- Due List Builder -->
-        <div class="panel" id="dueListPanel">
+        <!-- Option 5: Due List Builder & Bulk Personalized SMS -->
+        <div class="panel mem-tab hidden" id="memTab-due">
           <div class="panel-head">
-            <h2>বাকি লিস্ট তৈরি (মাসিক চাঁদা ও বকেয়া ইনভয়েস)</h2>
-            <button class="primary" type="button" id="printDueListBtn">🖨 বাকি লিস্ট প্রিন্ট / PDF</button>
+            <h2>বাকি লিস্ট ও পাওনা অনুযায়ী SMS</h2>
+            <div class="btn-row">
+              <button class="primary alt" type="button" id="openBulkDueSmsBtn">📨 একসাথে সকলকে পাওনা SMS পাঠান</button>
+              <button class="primary" type="button" id="printDueListBtn">🖨 বাকি লিস্ট প্রিন্ট / PDF</button>
+            </div>
           </div>
           <div class="filter-bar">
             <input id="dueMonthInput" list="dueMonthSuggestions" placeholder="মাস লিখুন (যেমন: ডিসেম্বর ২০২৬)">
@@ -1044,6 +1067,134 @@
           <button class="ghost" type="button" id="cancelMosqueNameModal">বাতিল</button>
         </div>
       </form>
+    </div>
+  </div>
+
+  <!-- Edit Member Modal -->
+  <div class="modal hidden" id="editMemberModal">
+    <div class="modal-card modal-md">
+      <div class="modal-toolbar">
+        <h3 style="margin:0;color:#0b5c45">✏️ সদস্য / মুসল্লি তথ্য সম্পাদনা</h3>
+        <button class="ghost" type="button" onclick="closeModal('editMemberModal')">✕</button>
+      </div>
+      <form id="editMemberForm" class="form-grid">
+        <input type="hidden" name="id">
+        <label>সদস্যের নাম<input name="name" required></label>
+        <label>মোবাইল নম্বর<input name="phone" required></label>
+        <label>গ্রুপ / ধরন
+          <select name="group">
+            <option>সাধারণ সদস্য</option>
+            <option>মাসিক চাঁদাদাতা</option>
+            <option>আজীবন সদস্য</option>
+            <option>মুসল্লি</option>
+          </select>
+        </label>
+        <label>মাসিক চাঁদা (৳)<input name="monthly_fee" type="number" min="0" required></label>
+        <label>ঠিকানা<input name="address"></label>
+        <label>অবস্থা
+          <select name="status">
+            <option>সক্রিয়</option>
+            <option>নিষ্ক্রিয়</option>
+          </select>
+        </label>
+        <label class="full">মন্তব্য<input name="notes"></label>
+        <div class="full btn-row">
+          <button class="primary" type="submit">পরিবর্তন সংরক্ষণ করুন</button>
+          <button class="ghost" type="button" onclick="closeModal('editMemberModal')">বাতিল</button>
+        </div>
+      </form>
+    </div>
+  </div>
+
+  <!-- Collect Payment Popup Modal (Auto Month Calculation) -->
+  <div class="modal hidden" id="collectPaymentModal">
+    <div class="modal-card modal-md">
+      <div class="modal-toolbar">
+        <h3 style="margin:0;color:#0b5c45">💰 চাঁদা / বকেয়া আদায়</h3>
+        <button class="ghost" type="button" onclick="closeModal('collectPaymentModal')">✕</button>
+      </div>
+      <div id="collectMemberHeader" class="ledger-summary" style="margin-bottom:12px"></div>
+      <form id="collectPaymentForm" class="form-grid">
+        <input type="hidden" name="member_id">
+        <div class="full" id="collectExistingDuesWrap"></div>
+
+        <label>কত মাসের চাঁদা আদায়? <small class="muted">(০ দিলে শুধু বকেয়া ইনভয়েস পরিশোধ হবে)</small>
+          <input name="month_count" id="collectMonthCount" type="number" min="0" max="24" value="1">
+        </label>
+        <label>পেমেন্ট মাধ্যম
+          <select name="payment_method">
+            <option>নগদ</option><option>বিকাশ</option><option>নগদ অ্যাপ</option><option>ব্যাংক</option>
+          </select>
+        </label>
+        <div class="full">
+          <span style="font-size:13px;font-weight:600;color:#264139;display:block;margin-bottom:6px">মাস নির্বাচন করুন (ক্লিক করলে মাস ও টাকা অটো হিসাব হবে):</span>
+          <div class="month-chips" id="collectMonthChips"></div>
+          <input name="month_label" id="collectMonthLabel" placeholder="অথবা মাসের নাম লিখুন (যেমন: ডিসেম্বর ২০২৬)" style="margin-top:8px">
+        </div>
+        <label>মোট হিসাবকৃত টাকা (৳)
+          <input name="total_amount" id="collectTotalAmount" type="number" min="0" step="0.01" readonly style="background:#f4faf7;font-weight:700">
+        </label>
+        <label>কত টাকা দিচ্ছেন? (৳)
+          <input name="paid_amount" id="collectPaidAmount" type="number" min="1" step="0.01" required>
+        </label>
+        <div class="full auto-calc-box" id="collectAutoSummary"></div>
+        <label class="full">মন্তব্য<input name="note" placeholder="ঐচ্ছিক মন্তব্য"></label>
+        <div class="full btn-row">
+          <button class="primary" type="submit">আদায় সম্পন্ন ও রসিদ তৈরি</button>
+          <button class="ghost" type="button" onclick="closeModal('collectPaymentModal')">বাতিল</button>
+        </div>
+      </form>
+    </div>
+  </div>
+
+  <!-- Single Member Message Modal -->
+  <div class="modal hidden" id="memberSmsModal">
+    <div class="modal-card modal-sm">
+      <div class="modal-toolbar">
+        <h3 style="margin:0;color:#0b5c45">💬 মুসল্লিকে মেসেজ পাঠান</h3>
+        <button class="ghost" type="button" onclick="closeModal('memberSmsModal')">✕</button>
+      </div>
+      <form id="memberSmsForm" class="form-grid">
+        <input type="hidden" name="name">
+        <label class="full">প্রাপকের মোবাইল নম্বর<input name="phone" id="singleSmsPhone" required></label>
+        <div class="full ledger-summary" id="singleSmsDueInfo" style="margin:4px 0"></div>
+        <label class="full">মেসেজ বার্তা
+          <textarea name="message" id="singleSmsMessage" rows="4" maxlength="500" required></textarea>
+        </label>
+        <div class="full btn-row">
+          <button class="primary" type="submit">🚀 SMS গেটওয়ে দিয়ে পাঠান</button>
+          <a class="ghost link-as-btn" id="singleSmsPhoneLink" href="#">📱 ফোনের SMS</a>
+          <a class="ghost link-as-btn" id="singleSmsWaLink" href="#" target="_blank" rel="noopener">💬 WhatsApp</a>
+        </div>
+      </form>
+    </div>
+  </div>
+
+  <!-- Bulk Personalized Due SMS Modal -->
+  <div class="modal hidden" id="bulkDueSmsModal">
+    <div class="modal-card">
+      <div class="modal-toolbar">
+        <h3 style="margin:0;color:#0b5c45">📨 একসাথে সকলকে পাওনা অনুযায়ী মেসেজ পাঠান</h3>
+        <button class="ghost" type="button" onclick="closeModal('bulkDueSmsModal')">✕</button>
+      </div>
+      <div class="form-grid" style="margin-bottom:12px">
+        <label class="full">মেসেজ টেমপ্লেট <small class="muted">(পরিবর্তনযোগ্য — {name}, {due}, {months}, {mosque} ব্যবহার করুন)</small>
+          <textarea id="bulkDueTemplate" rows="3">আসসালামু আলাইকুম {name}, {mosque}-এর মাসিক চাঁদা ({months}) বাবদ আপনার মোট ৳{due} বকেয়া রয়েছে। অনুগ্রহ করে পরিশোধ করুন। জাযাকাল্লাহু খাইরান।</textarea>
+        </label>
+      </div>
+      <div class="table-wrap" style="max-height:300px;overflow-y:auto;border:1px solid #dfe8e4;border-radius:10px">
+        <table style="min-width:520px">
+          <thead><tr><th>সদস্য</th><th>মোবাইল</th><th>বকেয়া</th><th>ব্যক্তিগত মেসেজ প্রিভিউ</th><th>দ্রুত</th></tr></thead>
+          <tbody id="bulkDuePreviewRows"></tbody>
+        </table>
+      </div>
+      <div class="btn-row" style="margin-top:14px;justify-content:space-between">
+        <span id="bulkDueSmsCountText" class="muted" style="font-weight:700"></span>
+        <div class="btn-row">
+          <button class="primary" type="button" id="sendAllDueSmsBtn">🚀 সকলকে পাওনা SMS পাঠান (Gateway)</button>
+          <button class="ghost" type="button" onclick="closeModal('bulkDueSmsModal')">বন্ধ করুন</button>
+        </div>
+      </div>
     </div>
   </div>
 
