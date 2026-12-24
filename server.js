@@ -676,6 +676,25 @@ app.post("/api/invoices/:id/pay", requireLogin, requireRole("Administrator", "Tr
   res.json(updated);
 }));
 
+app.delete("/api/invoices/:id", requireLogin, requireRole("Administrator", "Treasurer"), asyncRoute(async (req, res) => {
+  const invoices = await readTab("Invoices", true);
+  const inv = invoices.find((i) => String(i.id) === String(req.params.id));
+  if (!inv) return res.status(404).json({ error: "ইনভয়েস/হিস্টোরি পাওয়া যায়নি।" });
+
+  await deleteRowById("Invoices", inv.id);
+
+  if (inv.invoice_no) {
+    const txRows = await readTab("Transactions", true);
+    const linked = txRows.filter((t) => t.invoice_no === inv.invoice_no);
+    for (const t of linked) {
+      await deleteRowById("Transactions", t.id);
+    }
+  }
+
+  await logAudit(req.user.username, "হিস্টোরি মুছে ফেলা", "জমা দানের হিস্টোরি", `${inv.invoice_no} (${inv.person}: ${inv.paid_amount})`);
+  res.json({ ok: true });
+}));
+
 // --- Generic CRUD helper for Events, Notices, Meetings, Committee ---
 function registerSimpleCrud(routePath, tabName, moduleLabel, requiredFields, allowedFields) {
   app.get(routePath, requireLogin, asyncRoute(async (req, res) => {
@@ -1027,6 +1046,11 @@ app.delete("/api/users/:id", requireLogin, requireRole("Administrator"), asyncRo
 app.get("/api/audit-logs", requireLogin, asyncRoute(async (req, res) => {
   const rows = await readTab("Audit_Log");
   res.json([...rows].reverse().slice(0, 200));
+}));
+
+app.delete("/api/audit-logs/:id", requireLogin, requireRole("Administrator"), asyncRoute(async (req, res) => {
+  await deleteRowById("Audit_Log", req.params.id);
+  res.json({ ok: true });
 }));
 
 // --- Backup JSON ---

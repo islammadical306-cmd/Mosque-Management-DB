@@ -943,7 +943,10 @@ function renderMusalliHistory() {
           <td>মাসিক বকেয়া যোগ</td>
           <td colspan="4"><b>${esc(l.details)}</b></td>
           <td><span class="badge Unpaid">বাকি</span></td>
-          <td>${data.member ? `<button class="mini-btn" onclick="payMemberPreviousDue('${esc(data.member.id)}')">পরিশোধ</button>` : "-"}</td>
+          <td class="btn-row">
+            ${data.member ? `<button class="mini-btn" onclick="payMemberPreviousDue('${esc(data.member.id)}')">পরিশোধ</button>` : ""}
+            <button class="danger-btn" onclick="deleteRecord('/audit-logs','${esc(l.id)}',loadMembers)">মুছুন</button>
+          </td>
         </tr>
       `;
     }
@@ -977,11 +980,31 @@ function renderMusalliHistory() {
         <td class="btn-row">
           <button class="mini-btn" onclick="openInvoiceById('${esc(inv.id)}')">রসিদ</button>
           ${Number(inv.due_amount) > 0 ? `<button class="mini-btn" onclick="payDueInvoice('${esc(inv.id)}')">পরিশোধ</button>` : ""}
+          <button class="danger-btn" onclick="deleteHistoryInvoice('${esc(inv.id)}')">মুছুন</button>
         </td>
       </tr>
     `;
   }).join("") || `<tr><td colspan="9">এখনো কোনো টাকা জমা দানের হিস্টোরি নেই।</td></tr>`;
 }
+
+window.deleteHistoryInvoice = async (id) => {
+  const ok = await customConfirm({
+    title: "হিস্টোরি মুছে ফেলা নিশ্চিত করুন",
+    message: "আপনি কি নিশ্চিতভাবে এই জমা দানের হিস্টোরি ও রসিদটি মুছে ফেলতে চান? সংশ্লিষ্ট লেনদেনও মুছে যাবে।",
+    icon: "🗑️",
+    confirmText: "হ্যাঁ, মুছে ফেলুন",
+    cancelText: "বাতিল",
+    danger: true
+  });
+  if (!ok) return;
+  try {
+    await api(`/invoices/${id}`, { method: "DELETE" });
+    toast("জমা দানের হিস্টোরি মুছে ফেলা হয়েছে।");
+    loadMembers();
+  } catch (e) {
+    toast(e.message, true);
+  }
+};
 
 function getPriorMonthNames(count, skipCurrent = false) {
   const n = Math.max(0, Math.min(24, Number(count) || 0));
