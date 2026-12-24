@@ -537,11 +537,41 @@ function getFilteredMembers() {
   });
 }
 
+function getMemberPaidBadge(member, dueInfo) {
+  const fee = Number(member.monthly_fee) || 0;
+  if (fee <= 0) return "";
+  const invs = getMemberInvoices(member);
+  const nowDhaka = new Date().toLocaleDateString("en-CA", { timeZone: "Asia/Dhaka" });
+  const nowYear = nowDhaka.slice(0, 4);
+  const nowMonth = nowDhaka.slice(0, 7);
+  const nowBnMonthLower = getDefaultMonthLabel().toLowerCase();
+
+  const yearlyPaid = invs
+    .filter((inv) => String(inv.date || inv.created_at || "").slice(0, 4) === nowYear)
+    .reduce((s, inv) => s + (Number(inv.paid_amount) || 0), 0);
+
+  const currentMonthPaid = invs
+    .filter((inv) => {
+      if (inv.invoice_type !== "সদস্য চাঁদার রসিদ") return false;
+      const d = String(inv.date || inv.created_at || "");
+      return d.slice(0, 7) === nowMonth || `${inv.category} ${inv.note}`.toLowerCase().includes(nowBnMonthLower);
+    })
+    .reduce((s, inv) => s + (Number(inv.paid_amount) || 0), 0);
+
+  const isYearlyPaid = yearlyPaid >= fee * 12;
+  const isMonthlyPaid = dueInfo.totalDue === 0 && currentMonthPaid >= fee;
+  if (isYearlyPaid || isMonthlyPaid) {
+    return `<span class="paid-mini-tag" title="${isYearlyPaid ? "বাৎসরিক পেইড" : "পেইড"}">পেইড</span>`;
+  }
+  return "";
+}
+
 function renderMembersTable() {
   const rows = getFilteredMembers();
   $("#memberRows").innerHTML = rows.map((m) => {
     const dueInfo = getMemberDueSummary(m);
     const cat = m.donation_category || "টাকা";
+    const paidTag = getMemberPaidBadge(m, dueInfo);
     return `
       <tr>
         <td>${esc(m.member_code)}</td>
@@ -554,7 +584,7 @@ function renderMembersTable() {
         <td>${esc(m.phone)}</td>
         <td>${esc(m.group)}</td>
         <td><span class="badge সক্রিয়">${esc(cat)}</span></td>
-        <td>${money(m.monthly_fee)}</td>
+        <td>${money(m.monthly_fee)}${paidTag}</td>
         <td><b style="color:${dueInfo.totalDue > 0 ? "#b91c1c" : "#15803d"}">${money(dueInfo.totalDue)}</b></td>
         <td><span class="badge ${esc(m.status)}">${esc(m.status)}</span></td>
         <td class="btn-row">
@@ -1182,19 +1212,23 @@ function printMembersList() {
         <tr><th>#</th><th>কোড</th><th>নাম</th><th>মোবাইল</th><th>গ্রুপ</th><th>দানের ক্যাটাগরি</th><th>ঠিকানা</th><th style="text-align:right">মাসিক চাঁদা</th><th>অবস্থা</th></tr>
       </thead>
       <tbody>
-        ${rows.map((m, i) => `
-          <tr>
-            <td>${bnNum(i + 1)}</td>
-            <td>${esc(m.member_code)}</td>
-            <td><b>${esc(m.name)}</b></td>
-            <td>${esc(m.phone)}</td>
-            <td>${esc(m.group)}</td>
-            <td>${esc(m.donation_category || "টাকা")}</td>
-            <td>${esc(m.address || "-")}</td>
-            <td style="text-align:right">${money(m.monthly_fee)}</td>
-            <td>${esc(m.status)}</td>
-          </tr>
-        `).join("") || `<tr><td colspan="9">কোনো সদস্য নেই।</td></tr>`}
+        ${rows.map((m, i) => {
+          const dueInfo = getMemberDueSummary(m);
+          const paidTag = getMemberPaidBadge(m, dueInfo);
+          return `
+            <tr>
+              <td>${bnNum(i + 1)}</td>
+              <td>${esc(m.member_code)}</td>
+              <td><b>${esc(m.name)}</b></td>
+              <td>${esc(m.phone)}</td>
+              <td>${esc(m.group)}</td>
+              <td>${esc(m.donation_category || "টাকা")}</td>
+              <td>${esc(m.address || "-")}</td>
+              <td style="text-align:right">${money(m.monthly_fee)}${paidTag}</td>
+              <td>${esc(m.status)}</td>
+            </tr>
+          `;
+        }).join("") || `<tr><td colspan="9">কোনো সদস্য নেই।</td></tr>`}
       </tbody>
     </table>
     <div class="inv-totals">
