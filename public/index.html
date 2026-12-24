@@ -476,36 +476,52 @@
 
         <!-- Option 5: Due List -->
         <div class="panel mem-tab hidden" id="memTab-due">
-          <div class="panel-head">
+          <div class="panel-head" style="margin-bottom:10px">
             <h2>বাকি লিস্ট</h2>
-            <div class="btn-row">
-              <button class="primary alt" type="button" id="openBulkDueSmsBtn">📨 একসাথে সকলকে পাওনা SMS পাঠান</button>
-              <button class="primary" type="button" id="printDueListBtn">🖨 বাকি লিস্ট প্রিন্ট / PDF</button>
-            </div>
           </div>
-          <div class="filter-bar">
-            <input id="dueMonthInput" list="dueMonthSuggestions" placeholder="মাস লিখুন (যেমন: ডিসেম্বর ২০২৬)">
-            <datalist id="dueMonthSuggestions">
-              <option value="জানুয়ারি ২০২৬"></option>
-              <option value="ফেব্রুয়ারি ২০২৬"></option>
-              <option value="মার্চ ২০২৬"></option>
-              <option value="এপ্রিল ২০২৬"></option>
-              <option value="মে ২০২৬"></option>
-              <option value="জুন ২০২৬"></option>
-              <option value="জুলাই ২০২৬"></option>
-              <option value="আগস্ট ২০২৬"></option>
-              <option value="সেপ্টেম্বর ২০২৬"></option>
-              <option value="অক্টোবর ২০২৬"></option>
-              <option value="নভেম্বর ২০২৬"></option>
-              <option value="ডিসেম্বর ২০২৬"></option>
-            </datalist>
+          <div class="single-line-toolbar">
+            <select id="dueMonthNameSelect" aria-label="মাস নির্বাচন">
+              <option value="জানুয়ারি">জানুয়ারি</option>
+              <option value="ফেব্রুয়ারি">ফেব্রুয়ারি</option>
+              <option value="মার্চ">মার্চ</option>
+              <option value="এপ্রিল">এপ্রিল</option>
+              <option value="মে">মে</option>
+              <option value="জুন">জুন</option>
+              <option value="জুলাই">জুলাই</option>
+              <option value="আগস্ট">আগস্ট</option>
+              <option value="সেপ্টেম্বর">সেপ্টেম্বর</option>
+              <option value="অক্টোবর">অক্টোবর</option>
+              <option value="নভেম্বর">নভেম্বর</option>
+              <option value="ডিসেম্বর">ডিসেম্বর</option>
+            </select>
+            <select id="dueYearSelect" aria-label="সাল নির্বাচন">
+              <option value="২০২৪">২০২৪</option>
+              <option value="২০২৫">২০২৫</option>
+              <option value="২০২৬">২০২৬</option>
+              <option value="২০২৭">২০২৭</option>
+              <option value="২০২৮">২০২৮</option>
+              <option value="২০২৯">২০২৯</option>
+              <option value="২০৩০">২০৩০</option>
+            </select>
             <select id="dueModeSelect">
               <option value="all">সকল বাকি (পূর্বের বকেয়া + চলতি মাস + ইনভয়েস)</option>
               <option value="previous">শুধু এন্ট্রিকৃত পূর্বের বকেয়া</option>
               <option value="monthly">শুধু নির্বাচিত মাসের অনাদায়ী চাঁদা</option>
               <option value="invoices">শুধু বকেয়া ইনভয়েস (Unpaid / Partial)</option>
             </select>
-            <button class="primary" type="button" id="generateDueListBtn" style="flex:0 0 auto">বাকি লিস্ট তৈরি করুন</button>
+            <select id="dueCategoryFilter">
+              <option value="">সব ক্যাটাগরি</option>
+              <option value="টাকা">টাকা</option>
+              <option value="ধান">ধান</option>
+              <option value="অন্যান্য">অন্যান্য</option>
+            </select>
+            <button class="primary" type="button" id="generateDueListBtn">বাকি লিস্ট তৈরি করুন</button>
+            <button class="icon-sms-btn" type="button" id="openBulkDueSmsBtn" title="একসাথে সকলকে পাওনা SMS পাঠান" aria-label="পাওনা SMS পাঠান">
+              <svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2"><rect x="3" y="5" width="18" height="14" rx="2"/><path d="m4 7 8 6 8-6"/></svg>
+            </button>
+            <button class="icon-print-btn" type="button" id="printDueListBtn" title="বাকি লিস্ট প্রিন্ট / PDF" aria-label="বাকি লিস্ট প্রিন্ট">
+              <svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2"><path d="M6 9V3h12v6M6 18H4a2 2 0 0 1-2-2v-5a2 2 0 0 1 2-2h16a2 2 0 0 1 2 2v5a2 2 0 0 1-2 2h-2"/><rect x="6" y="14" width="12" height="7"/></svg>
+            </button>
           </div>
           <div class="ledger-summary" id="dueSummary"></div>
           <div class="table-wrap">

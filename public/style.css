@@ -395,7 +395,8 @@ input:focus, select:focus, textarea:focus {
   overflow-x: auto; margin-bottom: 14px; padding-bottom: 2px;
 }
 .single-line-toolbar button { white-space: nowrap; flex-shrink: 0; height: 38px; padding: 0 12px; font-size: 13px; }
-.single-line-toolbar .icon-print-btn { width: 38px; padding: 0; }
+.single-line-toolbar .icon-print-btn,
+.single-line-toolbar .icon-sms-btn { width: 38px; padding: 0; }
 .single-line-toolbar select { width: auto; flex-shrink: 0; height: 38px; padding: 0 10px; font-size: 13px; }
 .single-line-toolbar .search-inp { flex: 1 1 160px; min-width: 140px; max-width: none; height: 38px; padding: 0 12px; font-size: 13px; }
 .ledger-summary {
@@ -425,6 +426,12 @@ tr:hover td { background: #fafdfb; }
   display: grid; place-items: center; cursor: pointer; padding: 0; flex-shrink: 0;
 }
 .icon-print-btn:hover { filter: brightness(1.08); }
+.icon-sms-btn {
+  width: 38px; height: 38px; border-radius: 10px; border: 1px solid #154678;
+  background: linear-gradient(135deg, #1d5d9b, #154678); color: #fff;
+  display: grid; place-items: center; cursor: pointer; padding: 0; flex-shrink: 0;
+}
+.icon-sms-btn:hover { filter: brightness(1.08); }
 .cards-stack { display: grid; gap: 12px; }
 .notice-card {
   border: 1px solid var(--border); border-left: 5px solid var(--emerald-active);

@@ -458,9 +458,20 @@ async function loadMembers() {
       histSel.value = prevHist;
     }
 
-    if (!$("#dueMonthInput").value) {
-      $("#dueMonthInput").value = getDefaultMonthLabel();
-    }
+let dueDateInitialized = false;
+function initDueMonthYearSelects() {
+  if (dueDateInitialized) return;
+  const now = new Date();
+  const curMonth = now.toLocaleDateString("bn-BD", { month: "long" });
+  const curYear = now.toLocaleDateString("bn-BD", { year: "numeric" });
+  const mSel = $("#dueMonthNameSelect");
+  const ySel = $("#dueYearSelect");
+  if (mSel && [...mSel.options].some((o) => o.value === curMonth)) mSel.value = curMonth;
+  if (ySel && [...ySel.options].some((o) => o.value === curYear)) ySel.value = curYear;
+  dueDateInitialized = true;
+}
+
+    initDueMonthYearSelects();
 
     renderDueList();
     renderDonationCategoryPanel();
@@ -1020,9 +1031,14 @@ function getPriorMonthNames(count, skipCurrent = false) {
 }
 
 function getDueListData() {
-  const monthLabel = ($("#dueMonthInput").value || getDefaultMonthLabel()).trim();
+  const mNameSel = $("#dueMonthNameSelect")?.value || new Date().toLocaleDateString("bn-BD", { month: "long" });
+  const ySel = $("#dueYearSelect")?.value || new Date().toLocaleDateString("bn-BD", { year: "numeric" });
+  const monthLabel = `${mNameSel} ${ySel}`.trim();
   const mode = $("#dueModeSelect").value || "all";
+  const catFilter = $("#dueCategoryFilter")?.value || "";
   const byPerson = new Map(); // Consolidate: 1 person = 1 row = 1 serial
+
+  const matchesCategory = (m) => !catFilter || (m.donation_category || "টাকা") === catFilter;
 
   const ensureEntry = (key, base, matchedMember = null) => {
     if (!byPerson.has(key)) {
@@ -1046,6 +1062,7 @@ function getDueListData() {
 
   if (mode === "all" || mode === "previous") {
     for (const m of cacheData.members) {
+      if (!matchesCategory(m)) continue;
       const prevDue = Math.max(0, Number(m.previous_due) || 0);
       const fee = Number(m.monthly_fee) || 0;
       const prevMonths = Math.max(0, Number(m.previous_due_months) || 0) || (fee > 0 && prevDue > 0 ? Math.max(1, Math.ceil(prevDue / fee)) : 0);
@@ -1071,7 +1088,7 @@ function getDueListData() {
   }
 
   if (mode === "all" || mode === "monthly") {
-    const activeMembers = cacheData.members.filter((m) => m.status !== "নিষ্ক্রিয়" && Number(m.monthly_fee) > 0);
+    const activeMembers = cacheData.members.filter((m) => m.status !== "নিষ্ক্রিয়" && Number(m.monthly_fee) > 0 && matchesCategory(m));
     const monthLower = monthLabel.toLowerCase();
 
     for (const m of activeMembers) {
@@ -1113,6 +1130,10 @@ function getDueListData() {
         (invPhone && normalizePhone(m.phone) === invPhone) ||
         (invName && m.name.normalize("NFC").trim().toLowerCase() === invName)
       );
+      if (catFilter) {
+        if (matchedMember && !matchesCategory(matchedMember)) continue;
+        if (!matchedMember && catFilter !== "টাকা") continue;
+      }
 
       const key = matchedMember ? `mem_${matchedMember.id}` : `inv_${inv.id}`;
       const entry = ensureEntry(key, {
@@ -1145,7 +1166,7 @@ function getDueListData() {
 
   const totalDue = items.reduce((s, i) => s + i.due, 0);
   const totalPaid = items.reduce((s, i) => s + i.paid, 0);
-  return { monthLabel, mode, items, totalDue, totalPaid };
+  return { monthLabel, mode, catFilter, items, totalDue, totalPaid };
 }
 
 function renderDueList() {
@@ -2051,7 +2072,10 @@ $("#historySearchInput").addEventListener("keydown", (e) => {
 $("#printHistoryBtn").onclick = printMusalliHistory;
 
 $("#generateDueListBtn").onclick = renderDueList;
+$("#dueMonthNameSelect").addEventListener("change", renderDueList);
+$("#dueYearSelect").addEventListener("change", renderDueList);
 $("#dueModeSelect").addEventListener("change", renderDueList);
+$("#dueCategoryFilter").addEventListener("change", renderDueList);
 $("#printDueListBtn").onclick = printDueList;
 
 $("#collectMonthCount").addEventListener("input", () => syncCollectTotals(false));
