@@ -450,16 +450,21 @@
 
         <!-- Option 4: Musalli Payment History -->
         <div class="panel mem-tab hidden" id="memTab-history">
-          <div class="panel-head">
+          <div class="panel-head" style="margin-bottom:10px">
             <h2>মুসল্লিদের টাকা জমা দানের হিস্টোরি</h2>
-            <button class="primary" type="button" id="printHistoryBtn">🖨 হিস্টোরি প্রিন্ট / PDF</button>
           </div>
-          <div class="filter-bar">
+          <div class="single-line-toolbar">
             <select id="historyMemberSelect">
-              <option value="">-- নিবন্ধিত সদস্য নির্বাচন করুন --</option>
+              <option value="">-- সকল সদস্য ও মুসল্লির জমা দান --</option>
             </select>
-            <input id="historySearchInput" placeholder="অথবা যেকোনো মুসল্লি/দাতার নাম বা মোবাইল লিখুন...">
-            <button class="primary" type="button" id="checkHistoryBtn" style="flex:0 0 auto">হিস্টোরি দেখুন</button>
+            <div class="search-icon-wrap">
+              <svg class="search-ico" viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2.2"><circle cx="11" cy="11" r="7"/><path d="m20 20-3.5-3.5"/></svg>
+              <input id="historySearchInput" placeholder="অথবা যেকোনো মুসল্লি/দাতার নাম বা মোবাইল লিখুন...">
+            </div>
+            <button class="primary" type="button" id="checkHistoryBtn">হিস্টোরি দেখুন</button>
+            <button class="icon-print-btn" type="button" id="printHistoryBtn" title="হিস্টোরি প্রিন্ট / PDF" aria-label="হিস্টোরি প্রিন্ট">
+              <svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2"><path d="M6 9V3h12v6M6 18H4a2 2 0 0 1-2-2v-5a2 2 0 0 1 2-2h16a2 2 0 0 1 2 2v5a2 2 0 0 1-2 2h-2"/><rect x="6" y="14" width="12" height="7"/></svg>
+            </button>
           </div>
           <div class="ledger-summary hidden" id="historySummary"></div>
           <div class="table-wrap">

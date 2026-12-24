@@ -399,6 +399,9 @@ input:focus, select:focus, textarea:focus {
 .single-line-toolbar .icon-sms-btn { width: 38px; padding: 0; }
 .single-line-toolbar select { width: auto; flex-shrink: 0; height: 38px; padding: 0 10px; font-size: 13px; }
 .single-line-toolbar .search-inp { flex: 1 1 160px; min-width: 140px; max-width: none; height: 38px; padding: 0 12px; font-size: 13px; }
+.search-icon-wrap { position: relative; flex: 1 1 200px; min-width: 170px; display: flex; align-items: center; }
+.search-icon-wrap .search-ico { position: absolute; left: 11px; color: #5f7a70; pointer-events: none; }
+.search-icon-wrap input { height: 38px; padding: 0 12px 0 34px; font-size: 13px; }
 .ledger-summary {
   display: flex; gap: 14px; flex-wrap: wrap; margin-bottom: 14px;
   padding: 12px; background: #f4faf7; border-radius: 12px; border: 1px solid #d9ebe2;
